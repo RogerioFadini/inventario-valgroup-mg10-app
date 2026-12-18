@@ -13,7 +13,7 @@
   <!-- Incremente esse número a cada deploy relevante — usado pra detectar
        automaticamente quando uma versão mais nova foi publicada (ver
        verificarAtualizacaoDisponivel em DOMContentLoaded). -->
-  <meta name="app-version" content="31">
+  <meta name="app-version" content="32">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0e1d3b">
   <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
@@ -401,7 +401,7 @@
       overflow-y: auto;
     }
 
-    #editModal, #exportModal, #exportProntoModal, #itensEditorModal, #sapModal, #g2PosModal, #g2BaiaModal, #g2RetModal, #contaModal, #usuariosModal {
+    #editModal, #exportModal, #exportProntoModal, #itensEditorModal, #sapModal, #g2PosModal, #g2BaiaModal, #g2RetModal, #contaModal, #usuariosModal, #logsModal {
       display: none;
       position: fixed;
       inset: 0;
@@ -412,7 +412,22 @@
       padding: 20px;
     }
 
-    #editModal.show, #exportModal.show, #exportProntoModal.show, #itensEditorModal.show, #sapModal.show, #g2PosModal.show, #g2BaiaModal.show, #g2RetModal.show, #contaModal.show, #usuariosModal.show { display: flex; }
+    #editModal.show, #exportModal.show, #exportProntoModal.show, #itensEditorModal.show, #sapModal.show, #g2PosModal.show, #g2BaiaModal.show, #g2RetModal.show, #contaModal.show, #usuariosModal.show, #logsModal.show { display: flex; }
+    .lancando-como { background: var(--card); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--r);
+      padding: 11px 14px; margin-bottom: 14px; color: var(--muted); font-size: 13px; }
+    .lancando-como b { color: var(--text); }
+    .logs-filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 6px; }
+    .logs-dia { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; }
+    .logs-dia input { flex: 1; }
+    #logsBusca { grid-column: 1 / -1; }
+    .log-item { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border-soft); }
+    .log-hora { color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; min-width: 58px; padding-top: 2px; }
+    .log-txt { flex: 1; min-width: 0; font-size: 13px; }
+    .log-txt small { color: var(--muted); }
+    .log-tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; margin-right: 6px;
+      color: var(--cor); background: color-mix(in srgb, var(--cor) 15%, transparent); }
+    .log-det { color: var(--muted); font-size: 12px; margin-top: 3px; word-break: break-word; }
+    .log-meta { color: var(--faint); font-size: 10.5px; margin-top: 2px; }
 
     /* ─── Login ─── */
     #loginTela {
@@ -1580,6 +1595,10 @@
           style="margin-top:14px;width:100%;background:transparent;border:1px solid var(--accent);border-radius:var(--r);color:var(--accent2);font-size:13px;font-weight:600;padding:11px;cursor:pointer;">
           Usuários do app (cadastrar / senhas)
         </button>
+        <button type="button" onclick="abrirLogs()"
+          style="margin-top:10px;width:100%;background:transparent;border:1px solid var(--azul);border-radius:var(--r);color:#5fb6f5;font-size:13px;font-weight:600;padding:11px;cursor:pointer;">
+          Registro de atividades (logs)
+        </button>
         <button type="button" onclick="fecharConfig(); abrirItensEditor();"
           style="margin-top:10px;width:100%;background:transparent;border:1px dashed var(--border);border-radius:var(--r);color:var(--muted);font-size:12.5px;padding:10px;cursor:pointer;">
           Editar lista de itens do formulário
@@ -1643,6 +1662,36 @@
         <button type="button" class="g2-btn2 perigo" style="flex:1;" onclick="authSair()">Sair</button>
         <button type="button" class="g2-btn2" style="flex:1;" onclick="fecharConta()">Fechar</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Registro de atividades (administrador) -->
+  <div id="logsModal" onclick="if (event.target === this) fecharLogs()">
+    <div class="config-box" style="max-width:620px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+        <div><div class="ctitle" style="margin-bottom:2px;">Registro de atividades</div>
+          <div style="color:var(--muted);font-size:12.5px;" id="logsResumo"></div></div>
+        <button type="button" class="g2-btn2 pequeno" onclick="fecharLogs()">Fechar</button>
+      </div>
+      <div class="logs-filtros">
+        <div class="logs-dia">
+          <button type="button" class="g2-btn2 pequeno" onclick="logsMudarDia(-1)" title="Dia anterior">‹</button>
+          <input type="date" id="logsDia" onchange="logsCarregar()">
+          <button type="button" class="g2-btn2 pequeno" onclick="logsMudarDia(1)" title="Próximo dia">›</button>
+          <button type="button" class="g2-btn2 pequeno" onclick="logsCarregar()" title="Atualizar">↻</button>
+        </div>
+        <select id="logsUsuario" onchange="logsRender()"><option value="">Todos os usuários</option></select>
+        <select id="logsAcao" onchange="logsRender()">
+          <option value="">Todas as ações</option>
+          <option value="login">Entrou</option><option value="logout">Saiu</option>
+          <option value="lancamento">Lançamento</option><option value="lancamento-editado">Editou lançamento</option>
+          <option value="lancamento-excluido">Excluiu lançamento</option><option value="g2">Galpão G2</option>
+          <option value="exportacao">Exportou</option><option value="usuarios">Usuários</option>
+          <option value="senha">Senha</option><option value="itens">Lista de itens</option>
+        </select>
+        <input type="text" id="logsBusca" placeholder="Buscar (UC, item, nome…)" oninput="logsRender()" autocomplete="off">
+      </div>
+      <div id="logsLista"></div>
     </div>
   </div>
 
@@ -1738,7 +1787,8 @@
       <span id="ai-status-msg">Interpretando etiqueta...</span>
     </div>
 
-    <div class="card">
+    <div class="lancando-como" id="lancandoComo" style="display:none;"></div>
+    <div class="card" id="cardIdentificacao">
       <div class="ctitle">
         <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <rect x="3" y="3" width="18" height="18" rx="2" />
@@ -3655,11 +3705,11 @@
       <div class="g2" style="margin-bottom:14px;">
         <div class="field">
           <label>Nome</label>
-          <input type="text" id="editNome">
+          <input type="text" id="editNome" readonly class="travado">
         </div>
         <div class="field">
           <label>Matrícula</label>
-          <input type="text" id="editMatricula" maxlength="4">
+          <input type="text" id="editMatricula" maxlength="4" readonly class="travado">
         </div>
       </div>
       <div class="g2" style="margin-bottom:14px;">
@@ -4160,6 +4210,14 @@
         nome.readOnly = mat.readOnly = !!s;
         nome.classList.toggle('travado', !!s); mat.classList.toggle('travado', !!s);
       }
+      // formulário de lançamento: sem os campos de nome/matrícula quando logado
+      const card = document.getElementById('cardIdentificacao');
+      if (card) card.style.display = s ? 'none' : '';
+      const como = document.getElementById('lancandoComo');
+      if (como) {
+        como.style.display = s ? '' : 'none';
+        como.innerHTML = s ? `Lançando como <b>${g2Esc(s.nome)}</b> · matrícula ${g2Esc(s.matricula)}` : '';
+      }
       const resp = document.getElementById('g2PosResp');
       if (resp && s) { resp.value = usuarioLogadoTexto(); resp.readOnly = true; resp.classList.add('travado'); }
     }
@@ -4174,6 +4232,7 @@
     }
 
     function authSair() {
+      logRegistrar('logout', 'Saiu do app');
       localStorage.removeItem(AUTH.sessaoKey);
       fecharConta();
       authAplicarSessao();
@@ -4229,6 +4288,7 @@
           if (r.ok) {
             authUsuarios = dados;
             localStorage.setItem(AUTH.cacheKey, JSON.stringify(dados));
+            if (sessaoAtual()) logRegistrar(/senha/i.test(msg) && !/redefine/i.test(msg) ? 'senha' : 'usuarios', msg.charAt(0).toUpperCase() + msg.slice(1));
             return res;
           }
           if ((r.status === 409 || r.status === 422) && t < 5) { await new Promise(ok => setTimeout(ok, 300 * t)); continue; }
@@ -4302,6 +4362,8 @@
           authPendente = null;
           authSalvarSessao(u);
           authEsconderTela();
+          logRegistrar('senha', 'Criou a própria senha no primeiro acesso');
+          logRegistrar('login', 'Entrou no app');
           toast(`Senha criada. Bem-vindo, ${u.nome}!`, 'success', 4000);
           return;
         }
@@ -4323,6 +4385,7 @@
         if (u.trocarSenha) { authPendente = u; authMostrarTela('trocar'); return; }
         authSalvarSessao(u);
         authEsconderTela();
+        logRegistrar('login', 'Entrou no app');
         toast(`Bem-vindo, ${u.nome.split(' ')[0]}!`, 'success', 3000);
       } catch (err) {
         console.error('[login]', err);
@@ -4348,6 +4411,7 @@
       }
       try {
         const d = await authCarregar();
+        if (!d || !Array.isArray(d.usuarios)) return;   // lista não lida: mantém a sessão
         const u = authAchar(d, s.matricula);
         if (!u || u.ativo === false) {
           localStorage.removeItem(AUTH.sessaoKey);
@@ -4529,6 +4593,182 @@
     }
 
     document.addEventListener('DOMContentLoaded', authIniciar);
+
+    // ─── Registro de atividades (logs) ────────────────────────────────────────────
+    // Tudo o que o usuário logado faz vira um evento. Os eventos ficam numa fila no
+    // aparelho (funciona sem internet) e são enviados para o repositório de dados
+    // em logs/AAAA-MM-DD/<matrícula>.json (um arquivo por pessoa por dia, então
+    // aparelhos diferentes quase nunca disputam o mesmo arquivo).
+    // O administrador vê tudo em Engrenagem → "Registro de atividades".
+    const LOGS = { pasta: 'logs', filaKey: 'valgroup_mg10_logs_fila', maxFila: 1000 };
+    const LOG_ACOES = {
+      login: { rot: 'Entrou', cor: '#3ccf7e' },
+      logout: { rot: 'Saiu', cor: '#93a6c4' },
+      senha: { rot: 'Senha', cor: '#a78bfa' },
+      lancamento: { rot: 'Lançamento', cor: '#078feb' },
+      'lancamento-editado': { rot: 'Editou lançamento', cor: '#f59e0b' },
+      'lancamento-excluido': { rot: 'Excluiu lançamento', cor: '#e5484d' },
+      exportacao: { rot: 'Exportou', cor: '#22d3ee' },
+      g2: { rot: 'Galpão G2', cor: '#84cc16' },
+      usuarios: { rot: 'Usuários', cor: '#f472b6' },
+      itens: { rot: 'Lista de itens', cor: '#eab308' },
+    };
+    let logEnviando = false;
+    let logTimer = null;
+
+    function logDia(d = new Date()) {
+      const p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    }
+    function logFila() { try { return JSON.parse(localStorage.getItem(LOGS.filaKey) || '[]'); } catch (e) { return []; } }
+    function logGravarFila(f) { localStorage.setItem(LOGS.filaKey, JSON.stringify(f.slice(-LOGS.maxFila))); }
+
+    // acao: chave de LOG_ACOES · detalhe: texto curto do que foi feito
+    function logRegistrar(acao, detalhe = '') {
+      const s = sessaoAtual();
+      if (!s) return;
+      const agora = new Date();
+      const f = logFila();
+      f.push({
+        id: `${agora.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
+        dia: logDia(agora), em: agora.toISOString(), matricula: s.matricula, nome: s.nome,
+        acao, detalhe: String(detalhe).slice(0, 300),
+        versao: document.querySelector('meta[name="app-version"]')?.content || '',
+        plataforma: window?.Capacitor?.isNativePlatform?.() ? 'android' : 'web'
+      });
+      logGravarFila(f);
+      clearTimeout(logTimer);
+      logTimer = setTimeout(logEnviar, 1500);
+    }
+
+    async function logEnviar() {
+      if (logEnviando) return;
+      const fila = logFila();
+      if (!fila.length) return;
+      const token = await getGithubToken();
+      if (!token) return;
+      logEnviando = true;
+      try {
+        const grupos = new Map();
+        for (const ev of fila) {
+          const k = `${ev.dia}/${ev.matricula}`;
+          if (!grupos.has(k)) grupos.set(k, []);
+          grupos.get(k).push(ev);
+        }
+        const enviados = new Set();
+        for (const [k, evs] of grupos) {
+          const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${LOGS.pasta}/${k}.json`;
+          for (let t = 1; t <= 4; t++) {
+            const r = await githubRequest('GET', `${url}?ref=${GITHUB_BRANCH}&t=${Date.now()}`, null, token);
+            let arq = null, sha = null;
+            if (r.ok) {
+              const d = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+              arq = JSON.parse(base64Utf8Decode(d.content)); sha = d.sha;
+            } else if (r.status !== 404) break;
+            arq = arq || { dia: evs[0].dia, matricula: evs[0].matricula, nome: evs[0].nome, eventos: [] };
+            const ids = new Set(arq.eventos.map(e => e.id));
+            for (const ev of evs) if (!ids.has(ev.id)) {
+              const { dia, matricula, ...resto } = ev;
+              arq.eventos.push(resto);
+            }
+            arq.nome = evs[evs.length - 1].nome;
+            const body = { message: `Log ${k}`, content: base64Utf8(JSON.stringify(arq, null, 1)), branch: GITHUB_BRANCH };
+            if (sha) body.sha = sha;
+            const w = await githubRequest('PUT', url, body, token);
+            if (w.ok) { evs.forEach(e => enviados.add(e.id)); break; }
+            if (w.status !== 409 && w.status !== 422) break;
+            await new Promise(ok => setTimeout(ok, 400 * t));
+          }
+        }
+        if (enviados.size) logGravarFila(logFila().filter(e => !enviados.has(e.id)));
+      } catch (e) {
+        console.warn('[logs] envio adiado:', e?.message);
+      } finally {
+        logEnviando = false;
+      }
+    }
+    window.addEventListener('online', () => logEnviar());
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') logEnviar(); });
+    document.addEventListener('DOMContentLoaded', () => setTimeout(logEnviar, 4000));
+
+    // ── tela do administrador ───────────────────────────────────────────────────
+    let logsDoDia = [];
+
+    function abrirLogs() {
+      if (!authEhAdmin()) return;
+      fecharConfig();
+      document.getElementById('logsModal').classList.add('show');
+      const el = document.getElementById('logsDia');
+      if (!el.value) el.value = logDia();
+      logsCarregar();
+    }
+    function fecharLogs() { document.getElementById('logsModal').classList.remove('show'); }
+    function logsMudarDia(delta) {
+      const el = document.getElementById('logsDia');
+      const d = new Date((el.value || logDia()) + 'T12:00:00');
+      d.setDate(d.getDate() + delta);
+      el.value = logDia(d);
+      logsCarregar();
+    }
+
+    async function logsCarregar() {
+      const dia = document.getElementById('logsDia').value || logDia();
+      const lista = document.getElementById('logsLista');
+      lista.innerHTML = '<div class="g2-vazio">Carregando…</div>';
+      await logEnviar();   // manda os eventos pendentes deste aparelho antes
+      const token = await getGithubToken();
+      try {
+        const base = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${LOGS.pasta}/${dia}`;
+        const r = await githubRequest('GET', `${base}?ref=${GITHUB_BRANCH}&t=${Date.now()}`, null, token);
+        logsDoDia = [];
+        if (r.ok) {
+          const arquivos = (typeof r.data === 'string' ? JSON.parse(r.data) : r.data).filter(a => a.name.endsWith('.json'));
+          const conteudos = await Promise.all(arquivos.map(a =>
+            githubRequest('GET', `${base}/${a.name}?ref=${GITHUB_BRANCH}&t=${Date.now()}`, null, token)));
+          conteudos.forEach(c => {
+            if (!c.ok) return;
+            const d = typeof c.data === 'string' ? JSON.parse(c.data) : c.data;
+            const arq = JSON.parse(base64Utf8Decode(d.content));
+            (arq.eventos || []).forEach(ev => logsDoDia.push({ ...ev, matricula: arq.matricula, nome: ev.nome || arq.nome }));
+          });
+        } else if (r.status !== 404) {
+          throw new Error(`GitHub respondeu ${r.status}.`);
+        }
+        logsDoDia.sort((a, b) => b.em.localeCompare(a.em));
+        // filtro de usuário
+        const sel = document.getElementById('logsUsuario');
+        const atual = sel.value;
+        const pessoas = [...new Map(logsDoDia.map(e => [e.matricula, e.nome])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+        sel.innerHTML = '<option value="">Todos os usuários</option>' + pessoas.map(([m, n]) =>
+          `<option value="${g2Esc(m)}"${m === atual ? ' selected' : ''}>${g2Esc(n)} (${g2Esc(m)})</option>`).join('');
+        logsRender();
+      } catch (err) {
+        lista.innerHTML = `<div class="g2-aviso">Não foi possível carregar: ${g2Esc(err.message || '')}</div>`;
+      }
+    }
+
+    function logsRender() {
+      const usuario = document.getElementById('logsUsuario').value;
+      const acao = document.getElementById('logsAcao').value;
+      const termo = document.getElementById('logsBusca').value.trim().toLowerCase();
+      const evs = logsDoDia.filter(e => (!usuario || e.matricula === usuario) && (!acao || e.acao === acao)
+        && (!termo || `${e.nome} ${e.matricula} ${e.detalhe} ${(LOG_ACOES[e.acao] || {}).rot || e.acao}`.toLowerCase().includes(termo)));
+      const pessoas = new Set(logsDoDia.map(e => e.matricula)).size;
+      document.getElementById('logsResumo').textContent = logsDoDia.length
+        ? `${logsDoDia.length} atividade(s) de ${pessoas} pessoa(s)${evs.length !== logsDoDia.length ? ` · mostrando ${evs.length}` : ''}`
+        : 'Nenhuma atividade neste dia.';
+      document.getElementById('logsLista').innerHTML = evs.map(e => {
+        const a = LOG_ACOES[e.acao] || { rot: e.acao, cor: '#93a6c4' };
+        const hora = new Date(e.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        return `<div class="log-item">
+          <div class="log-hora">${hora}</div>
+          <div class="log-txt"><span class="log-tag" style="--cor:${a.cor}">${g2Esc(a.rot)}</span>
+            <b>${g2Esc(e.nome)}</b> <small>(${g2Esc(e.matricula)})</small>
+            ${e.detalhe ? `<div class="log-det">${g2Esc(e.detalhe)}</div>` : ''}
+            <div class="log-meta">${g2Esc(e.plataforma || '')}${e.versao ? ' · v' + g2Esc(e.versao) : ''}</div></div>
+        </div>`;
+      }).join('') || (logsDoDia.length ? '<div class="g2-vazio">Nada com esse filtro.</div>' : '');
+    }
 
     // ─── Utilitários ──────────────────────────────────────────────────────────────
     function gv(id) { return document.getElementById(id)?.value ?? ''; }
@@ -5635,6 +5875,7 @@
           const Prefs = window?.Capacitor?.Plugins?.Preferences;
           if (Prefs) { await Prefs.set({ key: ITENS_CACHE_KEY, value: raw }); }
           else { localStorage.setItem(ITENS_CACHE_KEY, raw); }
+          logRegistrar('itens', 'Editou a lista de itens do formulário');
           toast('Lista de itens atualizada!', 'success');
           fecharItensEditor();
         } else if (resp.status === 409) {
@@ -5827,7 +6068,7 @@
     // Lançamento sendo digitado, janela aberta ou envio pendente = não recarrega.
     async function appOcupadoParaAtualizar() {
       if (atualizacaoEmAndamento) return true;
-      if (document.querySelector('#configModal.show, #editModal.show, #exportModal.show, #exportProntoModal.show, #itensEditorModal.show, #sapModal.show, #g2PosModal.show, #g2BaiaModal.show, #g2RetModal.show, #contaModal.show, #usuariosModal.show, #loginTela.show, #ov.show')) return true;
+      if (document.querySelector('#configModal.show, #editModal.show, #exportModal.show, #exportProntoModal.show, #itensEditorModal.show, #sapModal.show, #g2PosModal.show, #g2BaiaModal.show, #g2RetModal.show, #contaModal.show, #usuariosModal.show, #logsModal.show, #loginTela.show, #ov.show')) return true;
       if (['uc', 'lote', 'peso'].some(id => (document.getElementById(id)?.value || '').trim())) return true;
       try { if ((await getFila()).length) return true; } catch (e) { return true; }
       return false;
@@ -6064,6 +6305,8 @@
       // ─── Envio otimista: entra na fila local (persistida) e o formulário já
       // limpa na hora. O envio de verdade acontece em segundo plano.
       await adicionarNaFila(itemFila);
+      logRegistrar('lancamento', [dados.item, dados.uc && `UC ${dados.uc}`, dados.lote && `lote ${dados.lote}`,
+                                  dados.peso && `${dados.peso} kg`, dados.local].filter(Boolean).join(' · '));
       toast('Lançado com sucesso!', 'success', 4000);
       resetForm();
 
@@ -6510,6 +6753,10 @@
           if (atual.sha) body.sha = atual.sha;
           const r = await githubRequest('PUT', g2UrlArquivo(false), body, token);
           if (r.ok) {
+            logRegistrar('g2', resultado.mensagem.charAt(0).toUpperCase() + resultado.mensagem.slice(1)
+              + (resultado.origem === undefined && resultado.pilha ? '' : '')
+              + (resultado.pilha ? ` · ${g2PosTexto(resultado.pilha, resultado.nivel)}` : '')
+              + (novo.historico?.[0]?.emIndisponivel && resultado.pilha ? ' · em baia indisponível' : ''));
             g2Estado = novo;
             g2Origem = 'github';
             g2UltimaBusca = Date.now();
@@ -7599,6 +7846,7 @@
         const p2 = v => String(v).padStart(2, '0');
         const nomeArquivo = `G2_estoque_${agora.getFullYear()}-${p2(agora.getMonth() + 1)}-${p2(agora.getDate())}_${p2(agora.getHours())}h${p2(agora.getMinutes())}.xlsx`;
         exportPendente = { nomeArquivo, base64, total };
+        logRegistrar('exportacao', `Excel do G2 (${total} bags) · ${nomeArquivo}`);
         document.getElementById('exportProntoInfo').textContent =
           `Estoque do G2 (${total} bag${total === 1 ? '' : 's'} em ${G2.totalBaias - vazias - indisp} baia${G2.totalBaias - vazias - indisp === 1 ? '' : 's'}) pronto em "${nomeArquivo}". O que deseja fazer?`;
         document.getElementById('exportProntoModal').classList.add('show');
@@ -8050,6 +8298,8 @@
           lancamentosCache.splice(exclusaoIndexAtual, 1);
           renderListaCards();
           popularUsuariosExport();
+          logRegistrar('lancamento-excluido', [item.dados.item, item.dados.uc && `UC ${item.dados.uc}`, item.dados.peso && `${item.dados.peso} kg`,
+                                               `lançado por ${item.dados.nome || '?'} (${item.dados.matricula || '?'})`].filter(Boolean).join(' · '));
           toast('Lançamento excluído.', 'success');
         } else if (resp.status === 409) {
           toast('Arquivo mudou no GitHub. Recarregue a lista e tente de novo.', 'error', 5000);
@@ -8101,8 +8351,10 @@
       const item = lancamentosCache[edicaoIndexAtual];
       const dadosNovos = {
         data_inventario: document.getElementById('editData').value,
-        nome: document.getElementById('editNome').value,
-        matricula: document.getElementById('editMatricula').value,
+        nome: item.dados.nome || document.getElementById('editNome').value,
+        matricula: item.dados.matricula || document.getElementById('editMatricula').value,
+        editado_por: usuarioLogadoTexto(),
+        editado_em: new Date().toISOString(),
         setor: document.getElementById('editSetor').value,
         produto: item.dados.produto || '',
         item: document.getElementById('editItem').value,
@@ -8130,6 +8382,8 @@
           item.sha = resp.data?.content?.sha || item.sha;
           renderListaCards();
           popularUsuariosExport();
+          logRegistrar('lancamento-editado', [dadosNovos.item, dadosNovos.uc && `UC ${dadosNovos.uc}`, dadosNovos.peso && `${dadosNovos.peso} kg`,
+                                              `lançado por ${item.dados.nome || '?'} (${item.dados.matricula || '?'})`].filter(Boolean).join(' · '));
           toast('Lançamento atualizado!', 'success');
           fecharEdicao();
         } else if (resp.status === 409) {
@@ -8268,6 +8522,7 @@
       const nomeArquivo = `lancamentos_${tipo}_${new Date().toISOString().slice(0, 10)}.xlsx`;
 
       exportPendente = { nomeArquivo, base64, total: itens.length };
+      logRegistrar('exportacao', `Excel de lançamentos (${itens.length}) · ${nomeArquivo}`);
       fecharExportar();
 
       document.getElementById('exportProntoInfo').textContent =
