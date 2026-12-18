@@ -8,7 +8,7 @@
   <!-- Incremente esse número a cada deploy relevante — usado pra detectar
        automaticamente quando uma versão mais nova foi publicada (ver
        verificarAtualizacaoDisponivel em DOMContentLoaded). -->
-  <meta name="app-version" content="23">
+  <meta name="app-version" content="24">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0e1d3b">
   <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
@@ -1774,10 +1774,16 @@
   <main id="viewG2" style="display:none;">
     <div class="g2-topo">
       <div class="ptitle">Galpão G2</div>
+      <div style="display:flex;gap:8px;">
+      <button type="button" class="g2-btn2 pequeno" onclick="g2ExportarExcel()" title="Baixar a condição do estoque em Excel (uma aba por baia)">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13l4 5M12 13l-4 5"/></svg>
+        Excel
+      </button>
       <button type="button" class="g2-btn2 pequeno" onclick="g2Carregar(true)" title="Buscar o mapa mais recente no GitHub">
         <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
         Atualizar
       </button>
+      </div>
     </div>
     <div class="g2-status" id="g2Status">Carregando…</div>
     <div class="g2-kpis" id="g2Kpis"></div>
@@ -6521,6 +6527,459 @@
       const ok = await g2Retirar(g2RetUcAchada);
       if (ok) g2FecharRet();
       else g2RetBuscar();
+    }
+
+    // ── Excel: condição do estoque do G2 ────────────────────────────────────────
+    // Abas: Resumo · Mapa · Materiais · Baia 1…24 · Histórico.
+    // Cada baia tem o desenho dos dois lados (6 posições × cima/baixo) colorido
+    // por material e a lista dos bags. Usa o mesmo "Planilha gerada" (salvar /
+    // compartilhar) do export de lançamentos.
+    const G2X = {
+      navy: 'FF0B1730', navy2: 'FF14284D', verde: 'FF1F9A4A', laranja: 'FFF59E0B', laranjaClaro: 'FFFDEBC8',
+      cinza: 'FFF1F3F7', cinzaBorda: 'FFC9D1DE', texto: 'FF1A2233', suave: 'FF5F6B80', branco: 'FFFFFFFF'
+    };
+    const g2xBorda = (cor = G2X.cinzaBorda) => ({
+      top: { style: 'thin', color: { argb: cor } }, bottom: { style: 'thin', color: { argb: cor } },
+      left: { style: 'thin', color: { argb: cor } }, right: { style: 'thin', color: { argb: cor } }
+    });
+    const g2xFill = argb => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
+    function g2xArgb(hex) { return 'FF' + String(hex || '#93a6c4').replace('#', '').toUpperCase(); }
+    // cor do material clareada (fundo de célula legível com texto escuro)
+    function g2xTom(hex, quanto = 0.55) {
+      const h = String(hex || '#93a6c4').replace('#', '');
+      const c = [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16));
+      return 'FF' + c.map(v => Math.round(v + (255 - v) * quanto).toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+    // Data ISO → Date que o Excel mostra no horário do aparelho
+    function g2xData(iso) {
+      if (!iso) return null;
+      const d = new Date(iso);
+      return isNaN(d) ? null : new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+    }
+    function g2xTitulo(ws, ref, texto, sub) {
+      ws.mergeCells(ref);
+      const c = ws.getCell(ref.split(':')[0]);
+      c.value = texto;
+      c.font = { bold: true, size: 16, color: { argb: G2X.branco } };
+      c.fill = g2xFill(G2X.navy);
+      c.alignment = { vertical: 'middle', indent: 1 };
+      ws.getRow(c.row).height = 30;
+      if (sub) {
+        const ref2 = ref.replace(/\d+/g, String(c.row + 1));
+        ws.mergeCells(ref2);
+        const s = ws.getCell(ref2.split(':')[0]);
+        s.value = sub;
+        s.font = { size: 10.5, color: { argb: 'FFD5DEEE' } };
+        s.fill = g2xFill(G2X.navy2);
+        s.alignment = { vertical: 'middle', indent: 1, wrapText: true };
+        ws.getRow(c.row + 1).height = 20;
+      }
+    }
+    function g2xCabecalho(row, cor = G2X.verde) {
+      row.height = 22;
+      row.eachCell(c => {
+        c.font = { bold: true, size: 11, color: { argb: G2X.branco } };
+        c.fill = g2xFill(cor);
+        c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        c.border = g2xBorda(cor);
+      });
+    }
+    function g2xLinhas(ws, de, ate, ncol) {
+      for (let r = de; r <= ate; r++) {
+        for (let c = 1; c <= ncol; c++) {
+          const cel = ws.getCell(r, c);
+          cel.border = g2xBorda();
+          cel.font = { ...(cel.font || {}), size: 10.5, color: cel.font?.color || { argb: G2X.texto } };
+          if ((r - de) % 2 === 1 && !cel.fill?.fgColor) cel.fill = g2xFill('FFF7F9FC');
+          cel.alignment = { vertical: 'middle', ...(cel.alignment || {}) };
+        }
+      }
+    }
+    function g2xImpressao(ws, paisagem = true) {
+      ws.pageSetup = { orientation: paisagem ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+                       paperSize: 9, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } };
+    }
+    const g2xNomeAba = n => `Baia ${n}`;
+    const g2xLink = n => `#'${g2xNomeAba(n)}'!A1`;
+
+    async function g2ExportarExcel() {
+      if (typeof ExcelJS === 'undefined') { toast('Biblioteca do Excel não carregou (sem internet?).', 'error', 5000); return; }
+      setLoad(true, 'Buscando o mapa mais recente…');
+      try { await g2Carregar(true); } catch (e) { }
+      setLoad(true, 'Montando a planilha…');
+      try {
+        const e = g2Estado || g2EstadoVazio();
+        const cores = g2MapaCores();
+        const agora = new Date();
+        const gerado = `Gerado em ${agora.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`
+          + ((localStorage.getItem(G2.respKey) || gv('nome')) ? ` por ${(localStorage.getItem(G2.respKey) || gv('nome')).trim()}` : '')
+          + (e.atualizadoEm ? ` · Última alteração do mapa: ${g2FmtData(e.atualizadoEm)} (${e.atualizadoPor || '—'})` : '');
+
+        // números gerais
+        const baias = [];
+        const itens = new Map();
+        let total = 0, totalDisp = 0, peso = 0, indisp = 0, vazias = 0;
+        for (let n = 1; n <= G2.totalBaias; n++) {
+          const baia = e.baias[n];
+          const res = g2ResumoBaia(baia);
+          const ind = g2Indisp(baia);
+          baias.push({ n, baia, res, ind });
+          total += res.qtd; peso += res.peso;
+          if (ind) indisp++; else { totalDisp += res.qtd; if (!res.qtd) vazias++; }
+          for (const b of baia.bags) {
+            const c = g2Cod(b.item);
+            const it = itens.get(c) || { codigo: c, desc: b.desc || '', bags: 0, peso: 0, baias: new Set() };
+            it.bags++; it.peso += g2Num(b.peso); it.baias.add(n);
+            itens.set(c, it);
+          }
+        }
+        const capacidade = (G2.totalBaias - indisp) * G2.capacidade;
+
+        const wb = new ExcelJS.Workbook();
+        wb.creator = 'Inventário Valgroup MG10';
+        wb.created = agora;
+
+        // ── Resumo ────────────────────────────────────────────────────────────
+        const wr = wb.addWorksheet('Resumo', { properties: { tabColor: { argb: G2X.navy } }, views: [{ showGridLines: false }] });
+        wr.columns = [{ width: 9 }, { width: 16 }, { width: 40 }, { width: 9 }, { width: 10 }, { width: 12 }, { width: 30 }, { width: 22 }, { width: 13 }];
+        g2xTitulo(wr, 'A1:I1', 'Galpão G2 — Condição do estoque', gerado);
+        // indicadores
+        const kpis = [
+          ['Ocupação', capacidade ? totalDisp / capacidade : 0, '0%'],
+          ['Bags no galpão', total, '0'],
+          ['Baias vazias', vazias, '0'],
+          ['Indisponíveis', indisp, '0'],
+          ['Materiais', itens.size, '0'],
+          ['Peso total (t)', peso / 1000, '#,##0.0'],
+        ];
+        const faixas = ['A4:B4', 'C4:C4', 'D4:E4', 'F4:F4', 'G4:H4', 'I4:I4'];
+        kpis.forEach(([rot, val, fmt], i) => {
+          const [a, b] = faixas[i].split(':');
+          if (a !== b) { wr.mergeCells(faixas[i]); wr.mergeCells(faixas[i].replace(/4/g, '5')); }
+          const l = wr.getCell(a), v = wr.getCell(a.replace('4', '5'));
+          l.value = rot.toUpperCase();
+          l.font = { bold: true, size: 9, color: { argb: G2X.suave } };
+          v.value = val; v.numFmt = fmt;
+          v.font = { bold: true, size: 18, color: { argb: i === 3 && indisp ? 'FFB45309' : G2X.texto } };
+          [l, v].forEach(c => { c.fill = g2xFill(G2X.cinza); c.alignment = { horizontal: 'center', vertical: 'middle' }; });
+        });
+        wr.getRow(4).height = 18; wr.getRow(5).height = 30;
+        wr.getCell('A6').value = capacidade ? `${totalDisp} de ${capacidade} posições ocupadas nas baias disponíveis${total > totalDisp ? ` (+${total - totalDisp} bags em baias indisponíveis)` : ''}.` : 'Nenhuma baia disponível.';
+        wr.getCell('A6').font = { italic: true, size: 9.5, color: { argb: G2X.suave } };
+
+        const hR = 8;
+        wr.getRow(hR).values = ['Baia', 'Lado do corredor', 'Situação', 'Bags', 'Livres', 'Ocupação', 'Material principal', 'Outros materiais', 'Peso (kg)'];
+        g2xCabecalho(wr.getRow(hR), G2X.navy);
+        baias.forEach(({ n, res, ind }, i) => {
+          const r = wr.getRow(hR + 1 + i);
+          const outros = res.itens.slice(1).map(it => `${it.desc || it.codigo} (${it.qtd})`).join(', ');
+          r.values = [
+            { text: `Baia ${n}`, hyperlink: g2xLink(n) },
+            G2.ladoEsquerdo.includes(n) ? 'Esquerdo' : 'Direito',
+            ind ? `Indisponível · ${g2MotivoTexto(ind)}` : res.qtd >= G2.capacidade ? 'Cheia' : res.qtd ? 'Em uso' : 'Vazia',
+            res.qtd,
+            ind ? 0 : G2.capacidade - res.qtd,
+            res.qtd / G2.capacidade,
+            res.principal ? `${res.principal.desc || res.principal.codigo} (${res.principal.qtd})` : '—',
+            outros || '—',
+            Math.round(res.peso)
+          ];
+        });
+        const ultR = hR + G2.totalBaias;
+        g2xLinhas(wr, hR + 1, ultR, 9);
+        baias.forEach(({ res, ind }, i) => {
+          const r = wr.getRow(hR + 1 + i);
+          r.height = 18;
+          r.getCell(1).font = { bold: true, size: 10.5, color: { argb: 'FF0B5CAD' }, underline: true };
+          r.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+          [2, 4, 5, 6].forEach(c => r.getCell(c).alignment = { horizontal: 'center', vertical: 'middle' });
+          r.getCell(6).numFmt = '0%';
+          r.getCell(9).numFmt = '#,##0';
+          const sit = r.getCell(3);
+          if (ind) { sit.fill = g2xFill(G2X.laranjaClaro); sit.font = { bold: true, size: 10.5, color: { argb: 'FFB45309' } }; }
+          else if (res.qtd >= G2.capacidade) sit.font = { bold: true, size: 10.5, color: { argb: 'FFC62828' } };
+          else if (!res.qtd) sit.font = { italic: true, size: 10.5, color: { argb: G2X.suave } };
+          if (res.principal) {
+            const c = r.getCell(7);
+            c.fill = g2xFill(g2xTom(g2Cor(cores, res.principal.codigo), 0.6));
+          }
+        });
+        // total
+        const tR = wr.getRow(ultR + 1);
+        tR.values = ['Total', '', '', total, '', capacidade ? totalDisp / capacidade : 0, '', '', Math.round(peso)];
+        tR.height = 20;
+        tR.eachCell({ includeEmpty: true }, c => { c.font = { bold: true, size: 11, color: { argb: G2X.branco } }; c.fill = g2xFill(G2X.navy2); c.border = g2xBorda(G2X.navy2); c.alignment = { horizontal: 'center', vertical: 'middle' }; });
+        tR.getCell(6).numFmt = '0%'; tR.getCell(9).numFmt = '#,##0';
+        // barra de dados na ocupação
+        wr.addConditionalFormatting({
+          ref: `F${hR + 1}:F${ultR}`,
+          rules: [{ type: 'dataBar', minLength: 0, maxLength: 100, cfvo: [{ type: 'num', value: 0 }, { type: 'num', value: 1 }], color: { argb: 'FF3CCF7E' }, gradient: false }]
+        });
+        wr.views = [{ state: 'frozen', ySplit: hR, showGridLines: false }];
+        g2xImpressao(wr);
+
+        // ── Mapa ──────────────────────────────────────────────────────────────
+        const wm = wb.addWorksheet('Mapa', { properties: { tabColor: { argb: G2X.verde } }, views: [{ showGridLines: false }] });
+        wm.columns = [{ width: 2 }, { width: 40 }, { width: 7 }, { width: 40 }, { width: 2 }, { width: 4 }, { width: 34 }];
+        g2xTitulo(wm, 'B1:D1', 'Galpão G2 — Mapa das baias', gerado);
+        ['B4', 'D4'].forEach((ref, i) => {
+          const c = wm.getCell(ref);
+          c.value = i ? 'BAIAS 12 – 1' : 'BAIAS 13 – 24';
+          c.font = { bold: true, size: 10, color: { argb: G2X.suave } };
+          c.alignment = { horizontal: 'center' };
+        });
+        const desenhaBaia = (ref, info) => {
+          const { n, res, ind } = info;
+          const c = wm.getCell(ref);
+          const linha1 = `${n}   ${ind ? 'INDISPONÍVEL · ' + g2MotivoTexto(ind, true).toUpperCase() : res.principal ? (res.principal.desc || res.principal.codigo) + (res.itens.length > 1 ? ` +${res.itens.length - 1}` : '') : 'Vazia'}`;
+          const linha2 = `${res.qtd}/${G2.capacidade} bags${res.peso ? ` · ${g2FmtKg(res.peso)}` : ''}`;
+          c.value = { text: `${linha1}\n${linha2}`, hyperlink: g2xLink(n) };
+          c.alignment = { vertical: 'middle', wrapText: true, indent: 1 };
+          c.font = { bold: true, size: 11, color: { argb: ind ? 'FF8A4B08' : res.qtd ? G2X.texto : 'FF8A94A6' } };
+          if (ind) c.fill = { type: 'pattern', pattern: 'lightUp', fgColor: { argb: 'FFF5B544' }, bgColor: { argb: G2X.laranjaClaro } };
+          else if (res.principal) c.fill = g2xFill(g2xTom(g2Cor(cores, res.principal.codigo), 0.5));
+          else c.fill = g2xFill(G2X.cinza);
+          const corBorda = ind ? 'FFF59E0B' : res.principal ? g2xArgb(g2Cor(cores, res.principal.codigo)) : G2X.cinzaBorda;
+          c.border = { top: { style: 'thin', color: { argb: corBorda } }, bottom: { style: 'thin', color: { argb: corBorda } },
+                       right: { style: 'thin', color: { argb: corBorda } }, left: { style: 'thick', color: { argb: corBorda } } };
+        };
+        for (let i = 0; i < 12; i++) {
+          const r = 5 + i;
+          wm.getRow(r).height = 38;
+          desenhaBaia(`B${r}`, baias[G2.ladoEsquerdo[i] - 1]);
+          desenhaBaia(`D${r}`, baias[G2.ladoDireito[i] - 1]);
+        }
+        wm.mergeCells('C5:C16');
+        const corr = wm.getCell('C5');
+        corr.value = 'C O R R E D O R';
+        corr.alignment = { textRotation: 90, horizontal: 'center', vertical: 'middle' };
+        corr.font = { bold: true, size: 10, color: { argb: G2X.suave } };
+        corr.fill = { type: 'pattern', pattern: 'darkHorizontal', fgColor: { argb: 'FFE3E8F0' }, bgColor: { argb: G2X.cinza } };
+        // legenda
+        wm.getCell('G4').value = 'LEGENDA';
+        wm.getCell('G4').font = { bold: true, size: 10, color: { argb: G2X.suave } };
+        const leg = [...itens.values()].sort((a, b) => b.bags - a.bags);
+        let lr = 5;
+        for (const it of leg) {
+          wm.getCell(`F${lr}`).fill = g2xFill(g2xArgb(g2Cor(cores, it.codigo)));
+          wm.getCell(`F${lr}`).border = g2xBorda('FFFFFFFF');
+          const t = wm.getCell(`G${lr}`);
+          t.value = `${it.desc || it.codigo} — ${it.bags} bag${it.bags > 1 ? 's' : ''}`;
+          t.font = { size: 10.5, color: { argb: G2X.texto } };
+          t.alignment = { vertical: 'middle', indent: 1 };
+          lr++;
+        }
+        if (indisp) {
+          wm.getCell(`F${lr}`).fill = { type: 'pattern', pattern: 'lightUp', fgColor: { argb: 'FFF5B544' }, bgColor: { argb: G2X.laranjaClaro } };
+          wm.getCell(`G${lr}`).value = `Indisponível — ${indisp} baia${indisp > 1 ? 's' : ''}`;
+          wm.getCell(`G${lr}`).font = { size: 10.5, color: { argb: 'FF8A4B08' } };
+          wm.getCell(`G${lr}`).alignment = { vertical: 'middle', indent: 1 };
+          lr++;
+        }
+        wm.getCell(`F${lr}`).fill = g2xFill(G2X.cinza);
+        wm.getCell(`F${lr}`).border = g2xBorda();
+        wm.getCell(`G${lr}`).value = 'Vazia';
+        wm.getCell(`G${lr}`).font = { size: 10.5, italic: true, color: { argb: G2X.suave } };
+        wm.getCell(`G${lr}`).alignment = { vertical: 'middle', indent: 1 };
+        wm.getCell('B3').value = 'Clique numa baia para abrir a aba dela.';
+        wm.getCell('B3').font = { italic: true, size: 9.5, color: { argb: G2X.suave } };
+        g2xImpressao(wm);
+
+        // ── Materiais ─────────────────────────────────────────────────────────
+        const wt = wb.addWorksheet('Materiais', { properties: { tabColor: { argb: 'FF078FEB' } }, views: [{ showGridLines: false }] });
+        wt.columns = [{ width: 4 }, { width: 12 }, { width: 36 }, { width: 9 }, { width: 13 }, { width: 11 }, { width: 40 }];
+        g2xTitulo(wt, 'A1:G1', 'Galpão G2 — Materiais', gerado);
+        wt.getRow(4).values = ['', 'Código', 'Descrição', 'Bags', 'Peso (kg)', '% dos bags', 'Baias'];
+        g2xCabecalho(wt.getRow(4), G2X.navy);
+        leg.forEach((it, i) => {
+          wt.getRow(5 + i).values = ['', it.codigo, it.desc, it.bags, Math.round(it.peso), total ? it.bags / total : 0, [...it.baias].sort((a, b) => a - b).join(', ')];
+        });
+        if (leg.length) {
+          g2xLinhas(wt, 5, 4 + leg.length, 7);
+          leg.forEach((it, i) => {
+            const r = wt.getRow(5 + i);
+            r.height = 18;
+            r.getCell(1).fill = g2xFill(g2xArgb(g2Cor(cores, it.codigo)));
+            r.getCell(4).alignment = { horizontal: 'center', vertical: 'middle' };
+            r.getCell(5).numFmt = '#,##0';
+            r.getCell(6).numFmt = '0%';
+            r.getCell(6).alignment = { horizontal: 'center', vertical: 'middle' };
+          });
+          const tt = wt.getRow(5 + leg.length);
+          tt.values = ['', 'Total', '', total, Math.round(peso), total ? 1 : 0, ''];
+          tt.eachCell({ includeEmpty: true }, c => { c.font = { bold: true, color: { argb: G2X.branco } }; c.fill = g2xFill(G2X.navy2); c.alignment = { horizontal: 'center', vertical: 'middle' }; });
+          tt.getCell(5).numFmt = '#,##0'; tt.getCell(6).numFmt = '0%';
+        } else {
+          wt.getCell('B5').value = 'Nenhum bag no galpão.';
+          wt.getCell('B5').font = { italic: true, color: { argb: G2X.suave } };
+        }
+        wt.views = [{ state: 'frozen', ySplit: 4, showGridLines: false }];
+        g2xImpressao(wt, false);
+
+        // ── uma aba por baia ──────────────────────────────────────────────────
+        for (const { n, baia, res, ind } of baias) {
+          const corAba = ind ? G2X.laranja : res.principal ? g2xArgb(g2Cor(cores, res.principal.codigo)) : 'FFB8C2D3';
+          const ws = wb.addWorksheet(g2xNomeAba(n), { properties: { tabColor: { argb: corAba } }, views: [{ showGridLines: false }] });
+          ws.columns = [{ width: 10 }, { width: 19 }, { width: 19 }, { width: 19 }, { width: 19 }, { width: 19 }, { width: 19 },
+                        { width: 12 }, { width: 16 }, { width: 19 }, { width: 18 }];
+          g2xTitulo(ws, 'A1:K1', `Baia ${n}`,
+            `Lado ${G2.ladoEsquerdo.includes(n) ? 'esquerdo' : 'direito'} do corredor · ${res.qtd} de ${G2.capacidade} bags · ${g2FmtKg(res.peso)}`
+            + ` · ${ind ? 'INDISPONÍVEL' : res.qtd >= G2.capacidade ? 'Cheia' : res.qtd ? 'Em uso' : 'Vazia'}`);
+          let r = 4;
+          if (ind) {
+            ws.mergeCells(`A${r}:K${r}`);
+            const c = ws.getCell(`A${r}`);
+            c.value = `⛔ INDISPONÍVEL — ${g2MotivoTexto(ind)}${ind.obs && ind.motivo !== 'outro' ? ' · ' + ind.obs : ''} · desde ${g2FmtData(ind.em)} por ${ind.por || '—'}`;
+            c.font = { bold: true, size: 11, color: { argb: 'FF8A4B08' } };
+            c.fill = { type: 'pattern', pattern: 'lightUp', fgColor: { argb: 'FFF8CB7E' }, bgColor: { argb: G2X.laranjaClaro } };
+            c.alignment = { vertical: 'middle', indent: 1 };
+            c.border = g2xBorda('FFF59E0B');
+            ws.getRow(r).height = 24;
+            r += 2;
+          }
+          // desenho: Lado A e Lado B, 6 posições × (cima, baixo)
+          const slots = g2Slots(baia);
+          G2.lados.forEach((lado, li) => {
+            ws.mergeCells(`A${r}:G${r}`);
+            const t = ws.getCell(`A${r}`);
+            t.value = `LADO ${lado}`;
+            t.font = { bold: true, size: 11, color: { argb: G2X.navy } };
+            t.border = { bottom: { style: 'medium', color: { argb: G2X.navy } } };
+            r++;
+            const cab = ws.getRow(r);
+            cab.values = ['', 'Posição 1', 'Posição 2', 'Posição 3', 'Posição 4', 'Posição 5', 'Posição 6'];
+            for (let c = 2; c <= 7; c++) {
+              const cel = cab.getCell(c);
+              cel.font = { bold: true, size: 9.5, color: { argb: G2X.suave } };
+              cel.alignment = { horizontal: 'center' };
+            }
+            r++;
+            for (let nivel = G2.niveis; nivel >= 1; nivel--) {
+              const row = ws.getRow(r);
+              row.height = 46;
+              const rot = row.getCell(1);
+              rot.value = nivel === 2 ? 'CIMA' : 'BAIXO';
+              rot.font = { bold: true, size: 9.5, color: { argb: G2X.suave } };
+              rot.alignment = { horizontal: 'right', vertical: 'middle', indent: 1 };
+              for (let p = 1; p <= G2.porLado; p++) {
+                const pilha = li * G2.porLado + p;
+                const b = slots[g2Indice(pilha, nivel)];
+                const cel = row.getCell(1 + p);
+                cel.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                if (b) {
+                  const cor = g2Cor(cores, b.item);
+                  cel.value = `${b.desc || b.item}\nUC ${b.uc}${b.lote ? `\nLote ${b.lote}` : ''}`;
+                  cel.font = { size: 9, bold: false, color: { argb: G2X.texto } };
+                  cel.fill = g2xFill(g2xTom(cor, 0.5));
+                  cel.border = { top: { style: 'thin', color: { argb: g2xArgb(cor) } }, bottom: { style: 'medium', color: { argb: g2xArgb(cor) } },
+                                 left: { style: 'thin', color: { argb: g2xArgb(cor) } }, right: { style: 'thin', color: { argb: g2xArgb(cor) } } };
+                } else {
+                  cel.value = 'livre';
+                  cel.font = { size: 9, italic: true, color: { argb: 'FFA3ADBD' } };
+                  cel.fill = g2xFill(ind ? G2X.laranjaClaro : G2X.cinza);
+                  cel.border = { top: { style: 'dashed', color: { argb: G2X.cinzaBorda } }, bottom: { style: 'dashed', color: { argb: G2X.cinzaBorda } },
+                                 left: { style: 'dashed', color: { argb: G2X.cinzaBorda } }, right: { style: 'dashed', color: { argb: G2X.cinzaBorda } } };
+                }
+              }
+              r++;
+            }
+            r++;
+          });
+          // lista dos bags
+          ws.mergeCells(`A${r}:K${r}`);
+          const tl = ws.getCell(`A${r}`);
+          tl.value = 'BAGS NA BAIA';
+          tl.font = { bold: true, size: 11, color: { argb: G2X.navy } };
+          tl.border = { bottom: { style: 'medium', color: { argb: G2X.navy } } };
+          r++;
+          if (!baia.bags.length) {
+            ws.getCell(`A${r}`).value = ind ? 'Nenhum bag (baia indisponível).' : 'Baia vazia.';
+            ws.getCell(`A${r}`).font = { italic: true, color: { argb: G2X.suave } };
+          } else {
+            const hdr = r;
+            ws.getRow(r).values = ['Lado', 'Posição', 'Nível', 'Item', 'Descrição', 'UC', 'Lote', 'Peso (kg)', 'Causa desvio', 'Entrada', 'Por'];
+            g2xCabecalho(ws.getRow(r));
+            r++;
+            const ord = [...baia.bags].sort((a, b) => a.pilha - b.pilha || b.nivel - a.nivel);
+            for (const b of ord) {
+              const row = ws.getRow(r);
+              row.values = [g2Lado(b.pilha), g2PosNoLado(b.pilha), b.nivel === 2 ? 'Cima' : 'Baixo', b.item, b.desc || '',
+                            b.uc, b.lote || '', g2Num(b.peso) || '', b.causa || '', g2xData(b.em), b.por || ''];
+              r++;
+            }
+            g2xLinhas(ws, hdr + 1, r - 1, 11);
+            for (let i = hdr + 1; i < r; i++) {
+              const row = ws.getRow(i);
+              [1, 2, 3, 4, 6, 10].forEach(c => row.getCell(c).alignment = { horizontal: 'center', vertical: 'middle' });
+              row.getCell(8).numFmt = '#,##0';
+              row.getCell(10).numFmt = 'dd/mm/yyyy hh:mm';
+              const b = ord[i - hdr - 1];
+              row.getCell(5).border = { ...g2xBorda(), left: { style: 'thick', color: { argb: g2xArgb(g2Cor(cores, b.item)) } } };
+            }
+            ws.autoFilter = { from: { row: hdr, column: 1 }, to: { row: r - 1, column: 11 } };
+            const tot = ws.getRow(r);
+            tot.values = ['Total', '', '', '', `${baia.bags.length} bag${baia.bags.length > 1 ? 's' : ''}`, '', '', Math.round(res.peso), '', '', ''];
+            tot.eachCell({ includeEmpty: true }, c => { c.font = { bold: true, color: { argb: G2X.branco } }; c.fill = g2xFill(G2X.navy2); c.alignment = { horizontal: 'center', vertical: 'middle' }; });
+            tot.getCell(8).numFmt = '#,##0';
+            r++;
+          }
+          // volta para o resumo
+          r++;
+          const v = ws.getCell(`A${r}`);
+          v.value = { text: '← Voltar ao Resumo', hyperlink: "#'Resumo'!A1" };
+          v.font = { size: 10, color: { argb: 'FF0B5CAD' }, underline: true };
+          g2xImpressao(ws);
+        }
+
+        // ── Histórico ─────────────────────────────────────────────────────────
+        const wh = wb.addWorksheet('Histórico', { properties: { tabColor: { argb: 'FF5F6B80' } }, views: [{ showGridLines: false }] });
+        wh.columns = [{ width: 17 }, { width: 14 }, { width: 11 }, { width: 30 }, { width: 12 }, { width: 34 }, { width: 16 }, { width: 18 }];
+        g2xTitulo(wh, 'A1:H1', 'Galpão G2 — Histórico de movimentações', gerado);
+        wh.getRow(4).values = ['Data', 'Movimento', 'Baia', 'Posição / motivo', 'Item', 'Descrição', 'UC', 'Por'];
+        g2xCabecalho(wh.getRow(4), G2X.navy);
+        const rotTipo = { entrada: 'Entrada', saida: 'Saída', mover: 'Movido', bloqueio: 'Indisponível', liberacao: 'Liberada' };
+        const corTipo = { entrada: 'FF1F9A4A', saida: 'FFC62828', mover: 'FF078FEB', bloqueio: 'FFB45309', liberacao: G2X.suave };
+        const hist = e.historico || [];
+        hist.forEach((m, i) => {
+          const bloq = m.tipo === 'bloqueio' || m.tipo === 'liberacao';
+          wh.getRow(5 + i).values = [
+            g2xData(m.em), rotTipo[m.tipo] || m.tipo,
+            m.tipo === 'mover' ? `${m.deBaia} → ${m.baia}` : m.baia,
+            bloq ? g2MotivoTexto({ motivo: m.motivo, obs: m.obs }) + (m.obs && m.motivo !== 'outro' ? ` · ${m.obs}` : '') : g2PosTexto(m.pilha, m.nivel),
+            bloq ? '' : m.item || '', bloq ? '' : m.desc || '', bloq ? '' : m.uc || '', m.por || ''
+          ];
+        });
+        if (hist.length) {
+          g2xLinhas(wh, 5, 4 + hist.length, 8);
+          hist.forEach((m, i) => {
+            const row = wh.getRow(5 + i);
+            row.getCell(1).numFmt = 'dd/mm/yyyy hh:mm';
+            row.getCell(2).font = { bold: true, size: 10.5, color: { argb: corTipo[m.tipo] || G2X.texto } };
+            [2, 3, 5, 7].forEach(c => row.getCell(c).alignment = { horizontal: 'center', vertical: 'middle' });
+          });
+          wh.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + hist.length, column: 8 } };
+        } else {
+          wh.getCell('A5').value = 'Nenhuma movimentação ainda.';
+          wh.getCell('A5').font = { italic: true, color: { argb: G2X.suave } };
+        }
+        wh.views = [{ state: 'frozen', ySplit: 4, showGridLines: false }];
+        g2xImpressao(wh);
+
+        const buffer = await wb.xlsx.writeBuffer();
+        const base64 = arrayBufferParaBase64(buffer);
+        const p2 = v => String(v).padStart(2, '0');
+        const nomeArquivo = `G2_estoque_${agora.getFullYear()}-${p2(agora.getMonth() + 1)}-${p2(agora.getDate())}_${p2(agora.getHours())}h${p2(agora.getMinutes())}.xlsx`;
+        exportPendente = { nomeArquivo, base64, total };
+        document.getElementById('exportProntoInfo').textContent =
+          `Estoque do G2 (${total} bag${total === 1 ? '' : 's'} em ${G2.totalBaias - vazias - indisp} baia${G2.totalBaias - vazias - indisp === 1 ? '' : 's'}) pronto em "${nomeArquivo}". O que deseja fazer?`;
+        document.getElementById('exportProntoModal').classList.add('show');
+        return { wb, nomeArquivo };
+      } catch (err) {
+        console.error('[G2] Excel', err);
+        toast(`Falha ao gerar a planilha: ${err?.message ?? ''}`, 'error', 6000);
+      } finally {
+        setLoad(false);
+      }
     }
 
     // volta ao app com o G2 aberto: busca a versão mais nova
