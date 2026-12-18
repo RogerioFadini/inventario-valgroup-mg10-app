@@ -8,7 +8,7 @@
   <!-- Incremente esse número a cada deploy relevante — usado pra detectar
        automaticamente quando uma versão mais nova foi publicada (ver
        verificarAtualizacaoDisponivel em DOMContentLoaded). -->
-  <meta name="app-version" content="28">
+  <meta name="app-version" content="29">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0e1d3b">
   <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
@@ -1582,10 +1582,6 @@
       </div>
       <div class="login-titulo" id="loginTitulo">Entrar</div>
       <div class="login-sub" id="loginSub"></div>
-      <div class="field" id="loginCampoNome" style="display:none;">
-        <label>Nome completo</label>
-        <input type="text" id="loginNome" maxlength="60" autocomplete="name">
-      </div>
       <div class="field" id="loginCampoMat">
         <label>Matrícula</label>
         <input type="text" inputmode="numeric" id="loginMat" maxlength="4" placeholder="Ex: 1015" autocomplete="username"
@@ -4086,11 +4082,10 @@
       iteracoes: 300000,
       maxTentativas: 5,
       bloqueioMin: 5,
-      admin: '1015',             // único que cria o primeiro acesso e vê a engrenagem
     };
     let authUsuarios = null;     // conteúdo de usuarios.json
     let authSha = null;
-    let authModo = 'login';      // login | primeiro | trocar
+    let authModo = 'login';      // login | trocar
     let authPendente = null;     // usuário logado que precisa trocar a senha
 
     // ── criptografia ────────────────────────────────────────────────────────────
@@ -4233,24 +4228,21 @@
       const tela = document.getElementById('loginTela');
       tela.classList.add('show');
       document.getElementById('loginErro').textContent = '';
-      const titulo = { login: 'Entrar', primeiro: 'Primeiro acesso', trocar: 'Crie sua senha' }[modo];
+      const titulo = { login: 'Entrar', trocar: 'Crie sua senha' }[modo];
       const sub = {
         login: 'Entre com sua matrícula e sua senha.',
-        primeiro: 'Primeiro acesso do administrador: confirme seu nome e a senha. Depois você cadastra os demais pela engrenagem.',
         trocar: `Olá, ${authPendente?.nome || ''}. Crie sua senha de 8 caracteres (letras e/ou números) para continuar.`
       }[modo];
       document.getElementById('loginTitulo').textContent = titulo;
       document.getElementById('loginSub').textContent = sub;
-      document.getElementById('loginCampoNome').style.display = modo === 'primeiro' ? '' : 'none';
       document.getElementById('loginCampoMat').style.display = modo === 'trocar' ? 'none' : '';
       document.getElementById('loginCampoConf').style.display = modo === 'login' ? 'none' : '';
       document.getElementById('loginSenhaRot').textContent = modo === 'trocar' ? 'Nova senha (8 caracteres)' : 'Senha';
-      document.getElementById('loginBtn').textContent = { login: 'Entrar', primeiro: 'Criar administrador', trocar: 'Salvar senha e entrar' }[modo];
-      if (modo !== 'primeiro') document.getElementById('loginSenha').value = '';
+      document.getElementById('loginBtn').textContent = { login: 'Entrar', trocar: 'Salvar senha e entrar' }[modo];
+      document.getElementById('loginSenha').value = '';
       document.getElementById('loginConf').value = '';
       document.querySelectorAll('#loginTela .login-senha input').forEach(i => i.type = 'password');
-      document.getElementById('loginMat').readOnly = modo === 'primeiro';
-      setTimeout(() => document.getElementById(modo === 'trocar' ? 'loginSenha' : modo === 'primeiro' ? 'loginNome' : 'loginMat')?.focus(), 50);
+      setTimeout(() => document.getElementById(modo === 'trocar' ? 'loginSenha' : 'loginMat')?.focus(), 50);
     }
     function authEsconderTela() { document.getElementById('loginTela').classList.remove('show'); }
     function authErro(msg) { document.getElementById('loginErro').textContent = msg; }
@@ -4282,23 +4274,6 @@
       if (authModo !== 'login' && senha !== conf) { authErro('As duas senhas não são iguais.'); return; }
       btn.disabled = true;
       try {
-        if (authModo === 'primeiro') {
-          if (mat !== AUTH.admin) { authErro('Primeiro acesso só para o administrador.'); return; }
-          const nome = document.getElementById('loginNome').value.trim();
-          if (nome.length < 3) { authErro('Informe o nome completo.'); return; }
-          const s = await authGerarSenha(senha);
-          const novo = await authSalvar(async dados => {
-            if ((dados.usuarios || []).length) throw new Error('Já existe usuário cadastrado. Entre com sua matrícula.');
-            const u = { matricula: mat, nome, perfil: 'admin', ativo: true, ...s, trocarSenha: false,
-                        criadoEm: new Date().toISOString(), criadoPor: 'primeiro acesso', senhaAlteradaEm: new Date().toISOString() };
-            dados.usuarios = [u];
-            return { ...u, por: `${nome} (${mat})` };
-          }, `primeiro administrador ${mat}`);
-          authSalvarSessao(novo);
-          authEsconderTela();
-          toast(`Bem-vindo, ${nome}! Você é o administrador.`, 'success', 5000);
-          return;
-        }
         if (authModo === 'trocar') {
           const u = authPendente;
           const s = await authGerarSenha(senha);
@@ -4319,11 +4294,7 @@
         if (min) { authErro(`Muitas tentativas erradas. Tente de novo em ${min} min.`); return; }
         btn.textContent = 'Conferindo…';
         const dados = await authCarregar();
-        if (!dados || !(dados.usuarios || []).length) {
-          if (mat === AUTH.admin) { authMostrarTela('primeiro'); return; }
-          authErro('O login ainda não foi ativado pelo administrador.');
-          return;
-        }
+        if (!dados || !(dados.usuarios || []).length) { authErro('Nenhum usuário cadastrado. Fale com o administrador.'); return; }
         const u = authAchar(dados, mat);
         const ok = u && u.ativo !== false && await authConfere(u, senha);
         if (!ok) {
