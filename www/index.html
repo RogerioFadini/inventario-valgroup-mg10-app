@@ -8,7 +8,7 @@
   <!-- Incremente esse número a cada deploy relevante — usado pra detectar
        automaticamente quando uma versão mais nova foi publicada (ver
        verificarAtualizacaoDisponivel em DOMContentLoaded). -->
-  <meta name="app-version" content="24">
+  <meta name="app-version" content="25">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0e1d3b">
   <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
@@ -385,7 +385,7 @@
       overflow-y: auto;
     }
 
-    #editModal, #exportModal, #exportProntoModal, #itensEditorModal, #sapModal, #g2PosModal, #g2BaiaModal, #g2RetModal {
+    #editModal, #exportModal, #exportProntoModal, #itensEditorModal, #sapModal, #g2PosModal, #g2BaiaModal, #g2RetModal, #contaModal, #usuariosModal {
       display: none;
       position: fixed;
       inset: 0;
@@ -396,7 +396,45 @@
       padding: 20px;
     }
 
-    #editModal.show, #exportModal.show, #exportProntoModal.show, #itensEditorModal.show, #sapModal.show, #g2PosModal.show, #g2BaiaModal.show, #g2RetModal.show { display: flex; }
+    #editModal.show, #exportModal.show, #exportProntoModal.show, #itensEditorModal.show, #sapModal.show, #g2PosModal.show, #g2BaiaModal.show, #g2RetModal.show, #contaModal.show, #usuariosModal.show { display: flex; }
+
+    /* ─── Login ─── */
+    #loginTela {
+      display: none; position: fixed; inset: 0; z-index: 590; overflow-y: auto;
+      background: radial-gradient(ellipse at top, #16305c 0%, var(--bg) 60%);
+      align-items: center; justify-content: center; padding: 24px 18px;
+    }
+    #loginTela.show { display: flex; }
+    .login-box {
+      width: 100%; max-width: 380px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 26px 24px 20px; box-shadow: 0 20px 60px rgba(0, 0, 0, .45);
+    }
+    .login-marca { display: flex; align-items: center; gap: 12px; padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--border-soft); }
+    .login-marca img { height: 30px; background: #eee; border-radius: 8px; padding: 5px 9px; }
+    .login-marca b { display: block; font-size: 17px; }
+    .login-marca span { color: var(--muted); font-size: 12px; }
+    .login-titulo { font-size: 22px; font-weight: 700; }
+    .login-sub { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 4px 0 18px; }
+    .login-senha { position: relative; }
+    .login-senha input { padding-right: 46px; }
+    .login-olho { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: var(--muted); font-size: 17px; cursor: pointer; padding: 6px; }
+    .login-erro { color: var(--danger); font-size: 12.5px; min-height: 18px; margin: 2px 0 4px; }
+    .login-link { display: block; margin: 14px auto 0; background: none; border: 0; color: var(--faint); font-size: 12px; text-decoration: underline; cursor: pointer; font-family: var(--font); }
+    .hbtn-usuario span { font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+    .hbtn-usuario { border-radius: 50% !important; background: var(--accent) !important; color: #fff !important; border-color: var(--accent) !important; }
+    input.travado { opacity: .75; cursor: not-allowed; }
+    .usr-item { display: flex; align-items: center; gap: 11px; padding: 10px 0; border-bottom: 1px solid var(--border-soft); }
+    .usr-item.inativo { opacity: .5; }
+    .usr-ini { width: 34px; height: 34px; border-radius: 50%; background: var(--card2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex: none; }
+    .usr-ini.grande { width: 48px; height: 48px; font-size: 17px; background: var(--accent); border-color: var(--accent); color: #fff; }
+    .usr-txt { flex: 1; min-width: 0; }
+    .usr-txt b { display: block; font-size: 13.5px; }
+    .usr-txt small { color: var(--muted); font-size: 11.5px; }
+    .usr-acoes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    @media (max-width: 480px) {
+      .usr-item { flex-wrap: wrap; }
+      .usr-acoes { width: 100%; padding-left: 45px; justify-content: flex-start; }
+    }
 
 
     /* ═══════════════════════ GALPÃO G2 — mapa de baias ═══════════════════════ */
@@ -510,6 +548,8 @@
     .g2-motivos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
     .g2-motivos .g2-btn2 { justify-content: flex-start; text-align: left; font-size: 12.5px; padding: 9px 11px; }
     .g2-btn2.sel { border-color: #f59e0b; color: #f5b544; background: rgba(245, 158, 11, .12); }
+    .btn-sub.g2-btn-aviso { background: #d97706; }
+    .g2-destino.improviso { border-color: #f59e0b; background: rgba(245, 158, 11, .10); }
     .g2-btn2.aviso { border-color: rgba(245, 158, 11, .5); color: #f5b544; }
     .g2-vazio { color: var(--faint); font-size: 12.5px; padding: 10px 0; }
 
@@ -1480,7 +1520,8 @@
             <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
           </svg>
         </button>
-        <button type="button" id="btnConfig" onclick="abrirConfig()" title="Configurar acesso ao GitHub" class="hbtn">
+        <button type="button" id="btnUsuario" onclick="abrirConta()" title="" class="hbtn hbtn-usuario" style="display:none;"><span></span></button>
+        <button type="button" id="btnConfig" onclick="abrirConfig()" title="Configurações (administrador)" class="hbtn" style="display:none;">
           <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
@@ -1518,13 +1559,98 @@
         <button type="button" id="btnCancelarConfig" onclick="fecharConfig()"
           style="margin-top:0;background:var(--input-bg);border:1px solid var(--border);color:var(--muted);border-radius:var(--r);padding:16px 20px;cursor:pointer;font-family:var(--font);font-size:16px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Cancelar</button>
       </div>
-      <button type="button" onclick="fecharConfig(); abrirItensEditor();"
-        style="margin-top:14px;width:100%;background:transparent;border:1px dashed var(--border);border-radius:var(--r);color:var(--muted);font-size:12.5px;padding:10px;cursor:pointer;">
-        Editar lista de itens do formulário
-      </button>
+      <div id="cfgAdmin" style="display:none;">
+        <button type="button" onclick="abrirUsuarios()"
+          style="margin-top:14px;width:100%;background:transparent;border:1px solid var(--accent);border-radius:var(--r);color:var(--accent2);font-size:13px;font-weight:600;padding:11px;cursor:pointer;">
+          Usuários do app (cadastrar / senhas)
+        </button>
+        <button type="button" onclick="fecharConfig(); abrirItensEditor();"
+          style="margin-top:10px;width:100%;background:transparent;border:1px dashed var(--border);border-radius:var(--r);color:var(--muted);font-size:12.5px;padding:10px;cursor:pointer;">
+          Editar lista de itens do formulário
+        </button>
+      </div>
     </div>
   </div>
 
+
+  <!-- Login (matrícula + senha) — ver authIniciar -->
+  <div id="loginTela">
+    <div class="login-box">
+      <div class="login-marca">
+        <img src="img/logo_valgroup.png" alt="Valgroup">
+        <div><b>Inventário</b><span>MG10</span></div>
+      </div>
+      <div class="login-titulo" id="loginTitulo">Entrar</div>
+      <div class="login-sub" id="loginSub"></div>
+      <div class="field" id="loginCampoNome" style="display:none;">
+        <label>Nome completo</label>
+        <input type="text" id="loginNome" maxlength="60" autocomplete="name">
+      </div>
+      <div class="field" id="loginCampoMat">
+        <label>Matrícula</label>
+        <input type="text" inputmode="numeric" id="loginMat" maxlength="4" placeholder="Ex: 1015" autocomplete="username"
+               oninput="this.value = this.value.replace(/\D/g, '').slice(0, 4)" onkeydown="if (event.key === 'Enter') document.getElementById('loginSenha').focus()">
+      </div>
+      <div class="field">
+        <label id="loginSenhaRot">Senha</label>
+        <div class="login-senha">
+          <input type="password" id="loginSenha" maxlength="32" autocomplete="current-password" onkeydown="if (event.key === 'Enter') authEnviar()">
+          <button type="button" class="login-olho" onclick="authOlho('loginSenha', this)" title="Mostrar senha">👁</button>
+        </div>
+      </div>
+      <div class="field" id="loginCampoConf" style="display:none;">
+        <label>Confirme a senha</label>
+        <input type="password" id="loginConf" maxlength="32" autocomplete="new-password" onkeydown="if (event.key === 'Enter') authEnviar()">
+      </div>
+      <div class="login-erro" id="loginErro"></div>
+      <button type="button" class="btn-sub" id="loginBtn" onclick="authEnviar()">Entrar</button>
+      <button type="button" class="login-link" onclick="abrirConfig()">Configurar acesso ao GitHub (token)</button>
+    </div>
+  </div>
+
+  <!-- Conta do usuário logado -->
+  <div id="contaModal" onclick="if (event.target === this) fecharConta()">
+    <div class="config-box">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+        <div class="usr-ini grande" id="contaIni"></div>
+        <div style="min-width:0;"><div style="font-weight:700;font-size:16px;" id="contaNome"></div>
+          <div style="color:var(--muted);font-size:12.5px;" id="contaSub"></div></div>
+      </div>
+      <button type="button" class="g2-btn2" style="width:100%;" onclick="contaAbrirTroca()">Trocar minha senha</button>
+      <div id="contaTrocar" style="display:none;margin-top:12px;">
+        <div class="field"><label>Senha atual</label><input type="password" id="contaAtual" maxlength="32" autocomplete="current-password"></div>
+        <div class="field"><label>Nova senha (mín. 8 caracteres)</label><input type="password" id="contaNova" maxlength="32" autocomplete="new-password"></div>
+        <div class="field"><label>Confirme a nova senha</label><input type="password" id="contaConf" maxlength="32" autocomplete="new-password"></div>
+        <div class="login-erro" id="contaErro"></div>
+        <button type="button" class="btn-sub" onclick="contaSalvarSenha()">Salvar nova senha</button>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:12px;">
+        <button type="button" class="g2-btn2 perigo" style="flex:1;" onclick="authSair()">Sair</button>
+        <button type="button" class="g2-btn2" style="flex:1;" onclick="fecharConta()">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Usuários (administrador) -->
+  <div id="usuariosModal" onclick="if (event.target === this) fecharUsuarios()">
+    <div class="config-box" style="max-width:560px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+        <div><div class="ctitle" style="margin-bottom:2px;">Usuários do app</div>
+          <div style="color:var(--muted);font-size:12.5px;" id="usrResumo"></div></div>
+        <button type="button" class="g2-btn2 pequeno" onclick="fecharUsuarios()">Fechar</button>
+      </div>
+      <div class="g2-secao" style="margin-top:16px;">Cadastrar</div>
+      <div class="g2">
+        <div class="field"><label>Nome completo</label><input type="text" id="usrNome" maxlength="60" autocomplete="off"></div>
+        <div class="field"><label>Matrícula</label><input type="text" inputmode="numeric" id="usrMat" maxlength="4" placeholder="4 dígitos" autocomplete="off"
+               oninput="this.value = this.value.replace(/\D/g, '').slice(0, 4)"></div>
+      </div>
+      <button type="button" class="btn-sub" style="margin-top:0;" onclick="usrAdicionar()">Cadastrar (gera senha provisória)</button>
+      <div id="usrSenhaInfo" style="margin-top:12px;"></div>
+      <div class="g2-secao" style="margin-top:18px;">Cadastrados</div>
+      <div id="usrLista"></div>
+    </div>
+  </div>
   <div id="itensEditorModal">
     <div class="config-box" style="max-width:520px;">
       <div class="ctitle" style="margin-bottom:14px;">Editar lista de itens</div>
@@ -1545,7 +1671,7 @@
       </div>
 
       <div id="itensEdicaoEtapa" style="display:none;max-height:80vh;overflow-y:auto;">
-        <div class="field" style="margin-bottom:14px;">
+        <div class="field" style="margin-bottom:14px;display:none;">
           <label>Senha de acesso</label>
           <input type="text" id="itensEditSenha" placeholder="Senha para editar essa lista">
         </div>
@@ -3918,6 +4044,7 @@
       await setGithubToken(token);
       toast('Token salvo neste dispositivo.', 'success');
       fecharConfig();
+      authAposToken();
     }
 
     // Na primeira abertura (sem token salvo), força a configuração e esconde o
@@ -3931,6 +4058,471 @@
       }
     }
     document.addEventListener('DOMContentLoaded', garantirTokenConfigurado);
+
+    // ─── Login (matrícula + senha de 8 dígitos) ───────────────────────────────────
+    // Usuários ficam em usuarios/usuarios.json no repositório de dados (privado).
+    // A senha NUNCA é gravada: só um hash PBKDF2-SHA256 com sal aleatório por
+    // usuário (não dá para voltar do hash para a senha). Login feito uma vez fica
+    // salvo no aparelho até tocar em "Sair". Toda abertura com internet relê a
+    // lista: usuário desativado/removido é desconectado.
+    //
+    // Formato:
+    //   { descricao, atualizadoEm, atualizadoPor,
+    //     usuarios: [ { matricula, nome, perfil: 'admin'|'operador', ativo,
+    //                   sal, hash, iteracoes, trocarSenha, criadoEm, criadoPor,
+    //                   senhaAlteradaEm } ] }
+    const AUTH = {
+      arquivo: 'usuarios/usuarios.json',
+      sessaoKey: 'valgroup_mg10_sessao',
+      cacheKey: 'valgroup_mg10_usuarios_cache',
+      tentativasKey: 'valgroup_mg10_login_tentativas',
+      iteracoes: 300000,
+      maxTentativas: 5,
+      bloqueioMin: 5,
+      admin: '1015',             // único que cria o primeiro acesso e vê a engrenagem
+    };
+    let authUsuarios = null;     // conteúdo de usuarios.json
+    let authSha = null;
+    let authModo = 'login';      // login | primeiro | trocar
+    let authPendente = null;     // usuário logado que precisa trocar a senha
+
+    // ── criptografia ────────────────────────────────────────────────────────────
+    function authB64(bytes) { let s = ''; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s); }
+    function authDeB64(b64) { return Uint8Array.from(atob(b64), c => c.charCodeAt(0)); }
+    async function authHash(senha, salB64, iteracoes) {
+      const chave = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveBits']);
+      const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: authDeB64(salB64), iterations: iteracoes }, chave, 256);
+      return authB64(new Uint8Array(bits));
+    }
+    async function authGerarSenha(senha) {
+      const sal = authB64(crypto.getRandomValues(new Uint8Array(16)));
+      return { sal, hash: await authHash(senha, sal, AUTH.iteracoes), iteracoes: AUTH.iteracoes };
+    }
+    function authIguais(a, b) {           // comparação sem atalho
+      if (a.length !== b.length) return false;
+      let d = 0;
+      for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+      return d === 0;
+    }
+    async function authConfere(usuario, senha) {
+      return authIguais(await authHash(senha, usuario.sal, usuario.iteracoes || AUTH.iteracoes), usuario.hash);
+    }
+    const authSenhaValida = s => typeof s === 'string' && s.length >= 8 && s.length <= 32;
+    const authMatValida = m => /^\d{4}$/.test(m);
+
+    // ── sessão ──────────────────────────────────────────────────────────────────
+    function sessaoAtual() {
+      try { return JSON.parse(localStorage.getItem(AUTH.sessaoKey) || 'null'); } catch (e) { return null; }
+    }
+    function authEhAdmin() { return sessaoAtual()?.perfil === 'admin'; }
+    // "Nome (1234)" — quem fez a ação (G2, Excel, …)
+    function usuarioLogadoTexto() {
+      const s = sessaoAtual();
+      return s ? `${s.nome} (${s.matricula})` : '';
+    }
+
+    function authAplicarSessao() {
+      const s = sessaoAtual();
+      document.body.classList.toggle('logado', !!s);
+      const btn = document.getElementById('btnUsuario');
+      if (btn) {
+        btn.style.display = s ? '' : 'none';
+        btn.querySelector('span').textContent = s ? authIniciais(s.nome) : '';
+        btn.title = s ? `${s.nome} · matrícula ${s.matricula}` : '';
+      }
+      // engrenagem (token, usuários, lista de itens): só o administrador
+      const eng = document.getElementById('btnConfig');
+      if (eng) eng.style.display = s && s.perfil === 'admin' ? '' : 'none';
+      const admCfg = document.getElementById('cfgAdmin');
+      if (admCfg) admCfg.style.display = s && s.perfil === 'admin' ? '' : 'none';
+      // identificação do lançamento vem do login
+      const nome = document.getElementById('nome'), mat = document.getElementById('matricula');
+      if (nome && mat) {
+        if (s) { nome.value = s.nome; mat.value = s.matricula; }
+        nome.readOnly = mat.readOnly = !!s;
+        nome.classList.toggle('travado', !!s); mat.classList.toggle('travado', !!s);
+      }
+      const resp = document.getElementById('g2PosResp');
+      if (resp && s) { resp.value = usuarioLogadoTexto(); resp.readOnly = true; resp.classList.add('travado'); }
+    }
+    function authIniciais(nome) {
+      const p = String(nome || '').trim().split(/\s+/).filter(Boolean);
+      return ((p[0]?.[0] || '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase() || '?';
+    }
+
+    function authSalvarSessao(u) {
+      localStorage.setItem(AUTH.sessaoKey, JSON.stringify({ matricula: u.matricula, nome: u.nome, perfil: u.perfil, em: new Date().toISOString() }));
+      authAplicarSessao();
+    }
+
+    function authSair() {
+      localStorage.removeItem(AUTH.sessaoKey);
+      fecharConta();
+      authAplicarSessao();
+      authMostrarTela('login');
+    }
+
+    // ── arquivo no GitHub ───────────────────────────────────────────────────────
+    function authUrl(comRef) {
+      const base = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${AUTH.arquivo}`;
+      return comRef ? `${base}?ref=${GITHUB_BRANCH}&t=${Date.now()}` : base;
+    }
+    async function authBuscar(token) {
+      const r = await githubRequest('GET', authUrl(true), null, token);
+      if (r.status === 404) return { dados: null, sha: null };
+      if (!r.ok) { const e = new Error(r.status === 401 || r.status === 403 ? 'Token sem acesso ao repositório de dados.' : `GitHub respondeu ${r.status}.`); e.status = r.status; throw e; }
+      const d = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+      return { dados: JSON.parse(base64Utf8Decode(d.content)), sha: d.sha };
+    }
+    // Lê a lista (GitHub; sem internet usa a última baixada). Devolve null se não existe.
+    async function authCarregar() {
+      const token = await getGithubToken();
+      if (!token) throw Object.assign(new Error('Configure o token do GitHub primeiro.'), { semToken: true });
+      try {
+        const r = await authBuscar(token);
+        authUsuarios = r.dados; authSha = r.sha;
+        if (r.dados) localStorage.setItem(AUTH.cacheKey, JSON.stringify(r.dados));
+        return authUsuarios;
+      } catch (err) {
+        if (err.status) throw err;
+        const c = localStorage.getItem(AUTH.cacheKey);
+        if (c) { authUsuarios = JSON.parse(c); return authUsuarios; }
+        throw new Error('Sem internet e sem lista de usuários salva neste aparelho.');
+      }
+    }
+    // Relê, aplica a operação e grava (refaz se outro aparelho gravou no meio).
+    async function authSalvar(operacao, msg) {
+      const token = await getGithubToken();
+      if (!token) throw new Error('Configure o token do GitHub primeiro.');
+      setLoad(true, 'Salvando usuários…');
+      try {
+        for (let t = 1; t <= 5; t++) {
+          const atual = await authBuscar(token);
+          const dados = atual.dados ? JSON.parse(JSON.stringify(atual.dados)) : {
+            descricao: 'Usuários do app Inventário MG10. Senhas guardadas só como hash PBKDF2-SHA256 com sal (não é possível recuperar a senha a partir daqui).',
+            usuarios: []
+          };
+          const res = await operacao(dados);
+          dados.atualizadoEm = new Date().toISOString();
+          dados.atualizadoPor = usuarioLogadoTexto() || res?.por || '';
+          const body = { message: `Usuários: ${msg}`, content: base64Utf8(JSON.stringify(dados, null, 1)), branch: GITHUB_BRANCH };
+          if (atual.sha) body.sha = atual.sha;
+          const r = await githubRequest('PUT', authUrl(false), body, token);
+          if (r.ok) {
+            authUsuarios = dados;
+            localStorage.setItem(AUTH.cacheKey, JSON.stringify(dados));
+            return res;
+          }
+          if ((r.status === 409 || r.status === 422) && t < 5) { await new Promise(ok => setTimeout(ok, 300 * t)); continue; }
+          throw new Error(r.status === 401 || r.status === 403 ? 'Token sem permissão de escrita no repositório de dados.' : `GitHub respondeu ${r.status}.`);
+        }
+      } finally { setLoad(false); }
+    }
+    const authAchar = (dados, mat) => (dados?.usuarios || []).find(u => u.matricula === mat);
+
+    // ── tela de login ───────────────────────────────────────────────────────────
+    function authMostrarTela(modo) {
+      authModo = modo;
+      const tela = document.getElementById('loginTela');
+      tela.classList.add('show');
+      document.getElementById('loginErro').textContent = '';
+      const titulo = { login: 'Entrar', primeiro: 'Primeiro acesso', trocar: 'Crie sua senha' }[modo];
+      const sub = {
+        login: 'Entre com sua matrícula e sua senha.',
+        primeiro: 'Primeiro acesso do administrador: confirme seu nome e a senha. Depois você cadastra os demais pela engrenagem.',
+        trocar: `Olá, ${authPendente?.nome || ''}. Crie sua senha (pelo menos 8 caracteres) para continuar.`
+      }[modo];
+      document.getElementById('loginTitulo').textContent = titulo;
+      document.getElementById('loginSub').textContent = sub;
+      document.getElementById('loginCampoNome').style.display = modo === 'primeiro' ? '' : 'none';
+      document.getElementById('loginCampoMat').style.display = modo === 'trocar' ? 'none' : '';
+      document.getElementById('loginCampoConf').style.display = modo === 'login' ? 'none' : '';
+      document.getElementById('loginSenhaRot').textContent = modo === 'trocar' ? 'Nova senha (mín. 8 caracteres)' : 'Senha';
+      document.getElementById('loginBtn').textContent = { login: 'Entrar', primeiro: 'Criar administrador', trocar: 'Salvar senha e entrar' }[modo];
+      if (modo !== 'primeiro') document.getElementById('loginSenha').value = '';
+      document.getElementById('loginConf').value = '';
+      document.getElementById('loginMat').readOnly = modo === 'primeiro';
+      setTimeout(() => document.getElementById(modo === 'trocar' ? 'loginSenha' : modo === 'primeiro' ? 'loginNome' : 'loginMat')?.focus(), 50);
+    }
+    function authEsconderTela() { document.getElementById('loginTela').classList.remove('show'); }
+    function authErro(msg) { document.getElementById('loginErro').textContent = msg; }
+
+    function authBloqueio() {
+      try {
+        const t = JSON.parse(localStorage.getItem(AUTH.tentativasKey) || '{}');
+        if (t.ate && Date.now() < t.ate) return Math.ceil((t.ate - Date.now()) / 60000);
+      } catch (e) { }
+      return 0;
+    }
+    function authFalhou() {
+      let t = {};
+      try { t = JSON.parse(localStorage.getItem(AUTH.tentativasKey) || '{}'); } catch (e) { }
+      t.n = (t.n || 0) + 1;
+      if (t.n >= AUTH.maxTentativas) { t = { n: 0, ate: Date.now() + AUTH.bloqueioMin * 60000 }; }
+      localStorage.setItem(AUTH.tentativasKey, JSON.stringify(t));
+      return t.ate ? 0 : AUTH.maxTentativas - t.n;
+    }
+
+    async function authEnviar() {
+      const btn = document.getElementById('loginBtn');
+      const mat = document.getElementById('loginMat').value.replace(/\D/g, '');
+      const senha = document.getElementById('loginSenha').value;
+      const conf = document.getElementById('loginConf').value;
+      authErro('');
+      if (authModo !== 'trocar' && !authMatValida(mat)) { authErro('A matrícula tem 4 dígitos.'); return; }
+      if (!authSenhaValida(senha)) { authErro('A senha precisa ter pelo menos 8 caracteres.'); return; }
+      if (authModo !== 'login' && senha !== conf) { authErro('As duas senhas não são iguais.'); return; }
+      btn.disabled = true;
+      try {
+        if (authModo === 'primeiro') {
+          if (mat !== AUTH.admin) { authErro('Primeiro acesso só para o administrador.'); return; }
+          const nome = document.getElementById('loginNome').value.trim();
+          if (nome.length < 3) { authErro('Informe o nome completo.'); return; }
+          const s = await authGerarSenha(senha);
+          const novo = await authSalvar(async dados => {
+            if ((dados.usuarios || []).length) throw new Error('Já existe usuário cadastrado. Entre com sua matrícula.');
+            const u = { matricula: mat, nome, perfil: 'admin', ativo: true, ...s, trocarSenha: false,
+                        criadoEm: new Date().toISOString(), criadoPor: 'primeiro acesso', senhaAlteradaEm: new Date().toISOString() };
+            dados.usuarios = [u];
+            return { ...u, por: `${nome} (${mat})` };
+          }, `primeiro administrador ${mat}`);
+          authSalvarSessao(novo);
+          authEsconderTela();
+          toast(`Bem-vindo, ${nome}! Você é o administrador.`, 'success', 5000);
+          return;
+        }
+        if (authModo === 'trocar') {
+          const u = authPendente;
+          const s = await authGerarSenha(senha);
+          await authSalvar(async dados => {
+            const x = authAchar(dados, u.matricula);
+            if (!x || x.ativo === false) throw new Error('Usuário não encontrado ou desativado.');
+            Object.assign(x, s, { trocarSenha: false, senhaAlteradaEm: new Date().toISOString() });
+            return { por: `${x.nome} (${x.matricula})` };
+          }, `${u.matricula} criou a própria senha`);
+          authPendente = null;
+          authSalvarSessao(u);
+          authEsconderTela();
+          toast(`Senha criada. Bem-vindo, ${u.nome}!`, 'success', 4000);
+          return;
+        }
+        // login
+        const min = authBloqueio();
+        if (min) { authErro(`Muitas tentativas erradas. Tente de novo em ${min} min.`); return; }
+        btn.textContent = 'Conferindo…';
+        const dados = await authCarregar();
+        if (!dados || !(dados.usuarios || []).length) {
+          if (mat === AUTH.admin) { authMostrarTela('primeiro'); return; }
+          authErro('O login ainda não foi ativado pelo administrador.');
+          return;
+        }
+        const u = authAchar(dados, mat);
+        const ok = u && u.ativo !== false && await authConfere(u, senha);
+        if (!ok) {
+          const resta = authFalhou();
+          authErro(u && u.ativo === false ? 'Usuário desativado. Fale com o administrador.'
+            : `Matrícula ou senha incorreta.${resta ? ` (${resta} tentativa${resta > 1 ? 's' : ''} até bloquear)` : ` Bloqueado por ${AUTH.bloqueioMin} min.`}`);
+          return;
+        }
+        localStorage.removeItem(AUTH.tentativasKey);
+        if (u.trocarSenha) { authPendente = u; authMostrarTela('trocar'); return; }
+        authSalvarSessao(u);
+        authEsconderTela();
+        toast(`Bem-vindo, ${u.nome.split(' ')[0]}!`, 'success', 3000);
+      } catch (err) {
+        console.error('[login]', err);
+        if (err.semToken) { authErro(err.message); abrirConfig(); return; }
+        authErro(err.message || 'Falha ao entrar.');
+      } finally {
+        btn.disabled = false;
+        if (authModo === 'login') btn.textContent = 'Entrar';
+      }
+    }
+
+    // Abertura do app: com sessão salva entra direto e confere em segundo plano.
+    async function authIniciar() {
+      authAplicarSessao();
+      const s = sessaoAtual();
+      if (!s) {
+        authMostrarTela('login');
+        if (!(await getGithubToken())) return; // a tela do token já está aberta por cima
+        try {
+          await authCarregar();
+        } catch (e) { /* mostra o erro só ao tentar entrar */ }
+        return;
+      }
+      try {
+        const d = await authCarregar();
+        const u = authAchar(d, s.matricula);
+        if (!u || u.ativo === false) {
+          localStorage.removeItem(AUTH.sessaoKey);
+          authAplicarSessao();
+          authMostrarTela('login');
+          toast('Seu acesso foi desativado ou removido. Fale com o administrador.', 'error', 7000);
+          return;
+        }
+        if (u.nome !== s.nome || u.perfil !== s.perfil) authSalvarSessao(u);
+        if (u.trocarSenha) { // administrador redefiniu a senha
+          localStorage.removeItem(AUTH.sessaoKey);
+          authAplicarSessao();
+          authMostrarTela('login');
+          toast('Sua senha foi redefinida. Entre com a senha que o administrador passou.', 'info', 7000);
+        }
+      } catch (e) { /* sem internet: segue com a sessão salva */ }
+    }
+    // chamado depois de salvar o token na engrenagem
+    function authAposToken() {
+      if (!sessaoAtual()) authIniciar();
+    }
+
+    // ── conta (menu do usuário) ─────────────────────────────────────────────────
+    function abrirConta() {
+      const s = sessaoAtual();
+      if (!s) return;
+      document.getElementById('contaIni').textContent = authIniciais(s.nome);
+      document.getElementById('contaNome').textContent = s.nome;
+      document.getElementById('contaSub').textContent = `Matrícula ${s.matricula} · ${s.perfil === 'admin' ? 'Administrador' : 'Operador'}`;
+      document.getElementById('contaTrocar').style.display = 'none';
+      document.getElementById('contaModal').classList.add('show');
+    }
+    function fecharConta() { document.getElementById('contaModal').classList.remove('show'); }
+    function contaAbrirTroca() {
+      const el = document.getElementById('contaTrocar');
+      el.style.display = el.style.display === 'none' ? '' : 'none';
+      ['contaAtual', 'contaNova', 'contaConf'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('contaErro').textContent = '';
+    }
+    async function contaSalvarSenha() {
+      const s = sessaoAtual();
+      const atual = document.getElementById('contaAtual').value, nova = document.getElementById('contaNova').value, conf = document.getElementById('contaConf').value;
+      const erro = m => document.getElementById('contaErro').textContent = m;
+      if (!authSenhaValida(nova)) return erro('A nova senha precisa ter pelo menos 8 caracteres.');
+      if (nova !== conf) return erro('As duas senhas novas não são iguais.');
+      try {
+        const d = await authCarregar();
+        const u = authAchar(d, s.matricula);
+        if (!u || !(await authConfere(u, atual))) return erro('Senha atual incorreta.');
+        const g = await authGerarSenha(nova);
+        await authSalvar(async dados => {
+          const x = authAchar(dados, s.matricula);
+          Object.assign(x, g, { trocarSenha: false, senhaAlteradaEm: new Date().toISOString() });
+        }, `${s.matricula} trocou a senha`);
+        toast('Senha alterada.', 'success');
+        contaAbrirTroca();
+      } catch (err) { erro(err.message || 'Falha ao trocar a senha.'); }
+    }
+
+    // ── gerenciar usuários (administrador) ──────────────────────────────────────
+    async function abrirUsuarios() {
+      if (!authEhAdmin()) return;
+      fecharConta();
+      fecharConfig();
+      document.getElementById('usrSenhaInfo').innerHTML = '';
+      document.getElementById('usuariosModal').classList.add('show');
+      document.getElementById('usrLista').innerHTML = '<div class="g2-vazio">Carregando…</div>';
+      try { await authCarregar(); } catch (e) { toast(e.message, 'error'); }
+      usrRender();
+    }
+    function fecharUsuarios() { document.getElementById('usuariosModal').classList.remove('show'); }
+
+    function usrRender() {
+      const lista = [...(authUsuarios?.usuarios || [])].sort((a, b) => (b.ativo !== false) - (a.ativo !== false) || a.nome.localeCompare(b.nome, 'pt-BR'));
+      const eu = sessaoAtual()?.matricula;
+      document.getElementById('usrResumo').textContent = `${lista.filter(u => u.ativo !== false).length} ativo(s) · ${lista.filter(u => u.perfil === 'admin' && u.ativo !== false).length} administrador(es)`;
+      document.getElementById('usrLista').innerHTML = lista.map(u => `
+        <div class="usr-item${u.ativo === false ? ' inativo' : ''}">
+          <div class="usr-ini">${g2Esc(authIniciais(u.nome))}</div>
+          <div class="usr-txt"><b>${g2Esc(u.nome)}${u.matricula === eu ? ' <small>(você)</small>' : ''}</b>
+            <small>Matrícula ${g2Esc(u.matricula)} · ${u.perfil === 'admin' ? 'Administrador' : 'Operador'}${u.ativo === false ? ' · desativado' : ''}${u.trocarSenha ? ' · aguardando criar senha' : ''}</small></div>
+          <div class="usr-acoes">
+            <button type="button" class="g2-btn2 pequeno" onclick="usrRedefinir('${u.matricula}')" title="Gerar senha provisória">Senha</button>
+            ${u.matricula !== eu ? `
+            <button type="button" class="g2-btn2 pequeno${u.ativo === false ? '' : ' perigo'}" onclick="usrAtivo('${u.matricula}')">${u.ativo === false ? 'Reativar' : 'Desativar'}</button>` : ''}
+          </div>
+        </div>`).join('') || '<div class="g2-vazio">Nenhum usuário.</div>';
+    }
+
+    function usrSenhaProvisoria() {
+      const n = crypto.getRandomValues(new Uint32Array(1))[0] % 100000000;
+      return String(n).padStart(8, '0');
+    }
+    function usrMostrarSenha(nome, mat, senha) {
+      document.getElementById('usrSenhaInfo').innerHTML = `
+        <div class="g2-aviso" style="border-color:var(--accent);">
+          Senha provisória de <b>${g2Esc(nome)}</b> (matrícula ${g2Esc(mat)}):
+          <div style="font-size:26px;font-weight:800;letter-spacing:.25em;margin:6px 0;color:var(--accent2);font-variant-numeric:tabular-nums;">${senha}</div>
+          Passe para a pessoa. No primeiro login ela cria a própria senha. Esta senha não aparece de novo.
+        </div>`;
+    }
+
+    async function usrAdicionar() {
+      const nome = document.getElementById('usrNome').value.trim();
+      const mat = document.getElementById('usrMat').value.replace(/\D/g, '');
+      const perfil = 'operador';
+      if (nome.length < 3) return toast('Informe o nome completo.', 'error');
+      if (!authMatValida(mat)) return toast('A matrícula tem 4 dígitos.', 'error');
+      const senha = usrSenhaProvisoria();
+      try {
+        const g = await authGerarSenha(senha);
+        await authSalvar(async dados => {
+          if (authAchar(dados, mat)) throw new Error(`A matrícula ${mat} já está cadastrada.`);
+          dados.usuarios.push({ matricula: mat, nome, perfil, ativo: true, ...g, trocarSenha: true,
+                                criadoEm: new Date().toISOString(), criadoPor: usuarioLogadoTexto() });
+        }, `cadastra ${mat}`);
+        document.getElementById('usrNome').value = '';
+        document.getElementById('usrMat').value = '';
+        usrMostrarSenha(nome, mat, senha);
+        usrRender();
+      } catch (err) { toast(err.message, 'error', 5000); }
+    }
+
+    async function usrRedefinir(mat) {
+      const u = authAchar(authUsuarios, mat);
+      if (!u || !confirm(`Gerar uma senha provisória nova para ${u.nome}? A senha atual deixa de valer.`)) return;
+      const senha = usrSenhaProvisoria();
+      try {
+        const g = await authGerarSenha(senha);
+        await authSalvar(async dados => {
+          const x = authAchar(dados, mat);
+          Object.assign(x, g, { trocarSenha: true, senhaAlteradaEm: new Date().toISOString() });
+        }, `redefine a senha de ${mat}`);
+        usrMostrarSenha(u.nome, mat, senha);
+        usrRender();
+      } catch (err) { toast(err.message, 'error', 5000); }
+    }
+
+    async function usrPerfil(mat) {
+      try {
+        await authSalvar(async dados => {
+          const x = authAchar(dados, mat);
+          x.perfil = x.perfil === 'admin' ? 'operador' : 'admin';
+          if (!dados.usuarios.some(u => u.perfil === 'admin' && u.ativo !== false)) throw new Error('Precisa ficar pelo menos um administrador.');
+        }, `muda o perfil de ${mat}`);
+        usrRender();
+      } catch (err) { toast(err.message, 'error', 5000); }
+    }
+
+    async function usrAtivo(mat) {
+      const u = authAchar(authUsuarios, mat);
+      if (!u) return;
+      if (u.ativo !== false && !confirm(`Desativar ${u.nome}? Ele(a) não consegue mais entrar no app.`)) return;
+      try {
+        await authSalvar(async dados => {
+          const x = authAchar(dados, mat);
+          x.ativo = x.ativo === false;
+          if (!dados.usuarios.some(v => v.perfil === 'admin' && v.ativo !== false)) throw new Error('Precisa ficar pelo menos um administrador ativo.');
+        }, `${u.ativo === false ? 'reativa' : 'desativa'} ${mat}`);
+        usrRender();
+      } catch (err) { toast(err.message, 'error', 5000); }
+    }
+
+    function authOlho(id, btn) {
+      const el = document.getElementById(id);
+      el.type = el.type === 'password' ? 'text' : 'password';
+      btn.style.opacity = el.type === 'text' ? '1' : '.6';
+    }
+
+    document.addEventListener('DOMContentLoaded', authIniciar);
 
     // ─── Utilitários ──────────────────────────────────────────────────────────────
     function gv(id) { return document.getElementById(id)?.value ?? ''; }
@@ -4799,11 +5391,13 @@
     let setorEditorAtual = null;
 
     function abrirItensEditor() {
+      if (!authEhAdmin()) { toast('Só o administrador edita a lista de itens.', 'error'); return; }
       document.getElementById('itensSenhaInput').value = '';
-      document.getElementById('itensSenhaEtapa').style.display = '';
+      document.getElementById('itensSenhaEtapa').style.display = 'none';
       document.getElementById('itensEdicaoEtapa').style.display = 'none';
       document.getElementById('itensEditorErro').style.display = 'none';
       document.getElementById('itensEditorModal').classList.add('show');
+      verificarSenhaItens();   // administrador logado: sem senha
     }
 
     function fecharItensEditor() {
@@ -4832,7 +5426,7 @@
         }
 
         setLoad(false);
-        if (senhaDigitada !== senhaItensAtual) {
+        if (!authEhAdmin() && senhaDigitada !== senhaItensAtual) {
           toast('Senha incorreta.', 'error');
           return;
         }
@@ -5226,7 +5820,7 @@
     // Lançamento sendo digitado, janela aberta ou envio pendente = não recarrega.
     async function appOcupadoParaAtualizar() {
       if (atualizacaoEmAndamento) return true;
-      if (document.querySelector('#configModal.show, #editModal.show, #exportModal.show, #exportProntoModal.show, #itensEditorModal.show, #sapModal.show, #g2PosModal.show, #g2BaiaModal.show, #g2RetModal.show, #ov.show')) return true;
+      if (document.querySelector('#configModal.show, #editModal.show, #exportModal.show, #exportProntoModal.show, #itensEditorModal.show, #sapModal.show, #g2PosModal.show, #g2BaiaModal.show, #g2RetModal.show, #contaModal.show, #usuariosModal.show, #loginTela.show, #ov.show')) return true;
       if (['uc', 'lote', 'peso'].some(id => (document.getElementById(id)?.value || '').trim())) return true;
       try { if ((await getFila()).length) return true; } catch (e) { return true; }
       return false;
@@ -5740,7 +6334,23 @@
       }
       const comEspaco = info.filter(i => i.livre).sort((a, b) => a.distintos - b.distintos || a.qtd - b.qtd || a.n - b.n);
       if (comEspaco.length) return { baia: comEspaco[0].n, motivo: 'Sem baia vazia: esta vai ficar com itens misturados.', misturar: true };
-      return null;   // sem baia disponível com espaço
+      // G2 lotado: baia indisponível com espaço (de preferência com o mesmo item)
+      const improviso = [];
+      for (let n = 1; n <= G2.totalBaias; n++) {
+        const baia = estado.baias[n];
+        const ind = g2Indisp(baia);
+        if (!ind || !g2ProximaPosicao(baia, ignorarUc)) continue;
+        const bags = baia.bags.filter(b => b.uc !== ignorarUc);
+        improviso.push({ n, ind, mesmo: codigoItem ? bags.filter(b => g2Cod(b.item) === codigoItem).length : 0,
+                         distintos: new Set(bags.map(b => g2Cod(b.item))).size, qtd: bags.length });
+      }
+      improviso.sort((a, b) => b.mesmo - a.mesmo || a.distintos - b.distintos || b.qtd - a.qtd || a.n - b.n);
+      if (improviso.length) {
+        const i = improviso[0];
+        return { baia: i.n, improviso: true,
+                 motivo: `G2 lotado: baia indisponível (${g2MotivoTexto(i.ind)})${i.mesmo ? `, já tem ${i.mesmo} bag${i.mesmo > 1 ? 's' : ''} deste item` : ''}. Confirme se dá para colocar lá.` };
+      }
+      return null;   // sem nenhuma posição livre no galpão
     }
 
     // ── operações (sempre sobre o estado mais novo, dentro de g2Salvar) ─────────
@@ -5751,7 +6361,7 @@
       if (estado.historico.length > G2.maxHistorico) estado.historico.length = G2.maxHistorico;
     }
 
-    function g2OpColocar(estado, dados, baiaNum, pilha, nivel, por) {
+    function g2OpColocar(estado, dados, baiaNum, pilha, nivel, por, permitirIndisp = false) {
       const agora = g2Agora();
       let origem = null;
       for (let n = 1; n <= G2.totalBaias; n++) {
@@ -5765,7 +6375,7 @@
       }
       const baia = estado.baias[baiaNum];
       const ind = g2Indisp(baia);
-      if (ind) throw new Error(`A baia ${baiaNum} está indisponível (${g2MotivoTexto(ind)}). Escolha outra baia.`);
+      if (ind && !permitirIndisp) throw new Error(`A baia ${baiaNum} ficou indisponível (${g2MotivoTexto(ind)}). Confira e confirme de novo.`);
       let ajustada = false;
       if (!g2PosicaoValida(baia, pilha, nivel)) {
         const prox = g2ProximaPosicao(baia);
@@ -5779,10 +6389,11 @@
         em: origem?.bag?.em || agora, por: origem?.bag?.por || por
       };
       if (origem) { bag.movidoEm = agora; bag.movidoPor = por; }
+      if (ind) bag.emIndisponivel = { motivo: ind.motivo, obs: ind.obs || '' };
       baia.bags.push(bag);
       const tipo = origem ? 'mover' : 'entrada';
       g2Registrar(estado, { tipo, em: agora, por, uc: bag.uc, item: bag.item, desc: bag.desc, baia: baiaNum, pilha, nivel,
-                            ...(origem ? { deBaia: origem.baia } : {}) });
+                            ...(origem ? { deBaia: origem.baia } : {}), ...(ind ? { emIndisponivel: true } : {}) });
       return {
         baia: baiaNum, pilha, nivel, ajustada, origem,
         mensagem: origem ? `move ${bag.uc} da baia ${origem.baia} para a ${baiaNum}` : `${bag.uc} na baia ${baiaNum}`
@@ -5912,7 +6523,7 @@
     }
 
     function g2Responsavel() {
-      return (document.getElementById('g2PosResp')?.value || localStorage.getItem(G2.respKey) || gv('nome') || 'Sem nome').trim();
+      return usuarioLogadoTexto() || (document.getElementById('g2PosResp')?.value || localStorage.getItem(G2.respKey) || gv('nome') || 'Sem nome').trim();
     }
 
     // ── cores por item (cores distintas para os itens presentes) ────────────────
@@ -6051,7 +6662,7 @@
         const onde = m.tipo === 'mover' ? `Baia ${m.deBaia} → ${m.baia}` : `Baia ${m.baia}`;
         return `<div class="g2-mov"><span class="g2-tag ${g2Esc(m.tipo)}">${rotulo}</span>
           <div><b>${g2Esc(m.desc || m.item || '')}</b> <span style="color:var(--muted)">UC ${g2Esc(g2UcCurta(m.uc))}</span>
-          <small>${onde} · ${g2PosTexto(m.pilha, m.nivel)} · ${g2FmtData(m.em)} · ${g2Esc(m.por || '')}</small></div></div>`;
+          <small>${onde} · ${g2PosTexto(m.pilha, m.nivel)}${m.emIndisponivel ? ' · <span style="color:#f5b544;">em baia indisponível</span>' : ''} · ${g2FmtData(m.em)} · ${g2Esc(m.por || '')}</small></div></div>`;
       }).join('') : '<div class="g2-vazio">Nenhuma movimentação ainda.</div>';
     }
 
@@ -6141,7 +6752,7 @@
       document.getElementById('g2PosLote').value = dados.lote || '';
       document.getElementById('g2PosPeso').value = dados.peso || '';
       document.getElementById('g2PosItem').innerHTML = g2OpcoesItens(item);
-      document.getElementById('g2PosResp').value = localStorage.getItem(G2.respKey) || gv('nome') || '';
+      document.getElementById('g2PosResp').value = usuarioLogadoTexto() || localStorage.getItem(G2.respKey) || gv('nome') || '';
       g2Pendente = { modo, causa: dados.causa || '', baia: null, pilha: null, nivel: null, manual: false, motivo: '' };
       document.getElementById('g2PosModal').classList.add('show');
       g2PosSugerir();
@@ -6165,12 +6776,13 @@
       if (s) {
         g2Pendente.baia = s.baia;
         g2Pendente.motivo = s.motivo;
+        g2Pendente.improviso = !!s.improviso;
         const pos = g2ProximaPosicao(g2Estado.baias[s.baia], ignorar);
         g2Pendente.pilha = pos.pilha;
         g2Pendente.nivel = pos.nivel;
       } else {
         g2Pendente.baia = null;
-        g2Pendente.motivo = 'Galpão lotado: nenhuma baia disponível com espaço.';
+        g2Pendente.motivo = 'Galpão lotado: nenhuma posição livre, nem nas baias indisponíveis.';
       }
       g2PosRender();
     }
@@ -6185,11 +6797,13 @@
       const n = parseInt(valor, 10);
       if (!g2Pendente || !n) return;
       const origem = g2PosOrigem();
-      if (g2Indisp(g2Estado.baias[n])) { toast(`Baia ${n} está indisponível.`, 'error'); g2PosRender(); return; }
+      const indEsc = g2Indisp(g2Estado.baias[n]);
       const pos = g2ProximaPosicao(g2Estado.baias[n], origem ? origem.bag.uc : null);
       g2Pendente.baia = n;
       g2Pendente.manual = true;
-      g2Pendente.motivo = pos ? 'Escolhida manualmente.' : 'Esta baia está cheia.';
+      g2Pendente.improviso = !!indEsc;
+      g2Pendente.motivo = !pos ? 'Esta baia está cheia.'
+        : indEsc ? `Baia indisponível (${g2MotivoTexto(indEsc)}): use só se não houver outro lugar.` : 'Escolhida manualmente.';
       g2Pendente.pilha = pos ? pos.pilha : null;
       g2Pendente.nivel = pos ? pos.nivel : null;
       g2PosRender();
@@ -6215,6 +6829,9 @@
       const avisos = [];
       if (movendo) avisos.push(`Este bag já está na <b>baia ${origem.baia}</b> (${g2PosTexto(origem.bag.pilha, origem.bag.nivel)}). Confirmar vai <b>movê-lo</b>.`);
       if (g2Pendente.causa) avisos.push(`Causa do desvio na etiqueta: <b>${g2Esc(g2Pendente.causa)}</b>`);
+      const indDest = g2Pendente.baia ? g2Indisp(g2Estado.baias[g2Pendente.baia]) : null;
+      g2Pendente.improviso = !!indDest;
+      if (indDest) avisos.push(`⚠ A <b>baia ${g2Pendente.baia} está indisponível</b> (${g2Esc(g2MotivoTexto(indDest))}). O bag fica registrado como colocado em baia indisponível, em seu nome.`);
       document.getElementById('g2PosAviso').innerHTML = avisos.map(a => `<div class="g2-aviso">${a}</div>`).join('');
 
       const n = g2Pendente.baia;
@@ -6230,7 +6847,8 @@
         const res = g2ResumoBaia(e.baias[b], ignorar);
         const ind = g2Indisp(e.baias[b]);
         if (ind) {
-          opts += `<option value="${b}" disabled>Baia ${b} — indisponível · ${g2Esc(g2MotivoTexto(ind, true))}</option>`;
+          const cheiaInd = !g2ProximaPosicao(e.baias[b], ignorar);
+          opts += `<option value="${b}"${b === n ? ' selected' : ''}${cheiaInd && b !== n ? ' disabled' : ''}>⚠ Baia ${b} — INDISPONÍVEL (${g2Esc(g2MotivoTexto(ind, true))}) · ${res.qtd}/${G2.capacidade}${cheiaInd ? ' (cheia)' : ''}</option>`;
           continue;
         }
         const cheia = !g2ProximaPosicao(e.baias[b], ignorar);
@@ -6243,7 +6861,9 @@
         ? g2GradeHtml(e.baias[n], cores, 'escolher', { ignorarUc: ignorar, alvo: temPos ? { pilha: g2Pendente.pilha, nivel: g2Pendente.nivel } : null,
                                                        proprioUc: origem && origem.baia === n ? ignorar : null, origem: origem && origem.baia === n ? origem.bag : null })
         : '';
-      document.getElementById('g2PosBtn').textContent = movendo ? 'Confirmar mudança' : 'Confirmar posição';
+      document.getElementById('g2PosBtn').textContent = indDest ? 'Confirmar mesmo indisponível' : movendo ? 'Confirmar mudança' : 'Confirmar posição';
+      document.getElementById('g2PosBtn').classList.toggle('g2-btn-aviso', !!indDest);
+      document.getElementById('g2PosDestino').classList.toggle('improviso', !!indDest);
       g2Render(); // baia sugerida pulsando no mapa atrás
     }
 
@@ -6269,9 +6889,10 @@
         causa: g2Pendente.causa
       };
       const { baia, pilha, nivel } = g2Pendente;
+      const permitirIndisp = !!g2Pendente.improviso;
       const por = g2Responsavel();
       try {
-        const r = await g2Salvar(estado => g2OpColocar(estado, dados, baia, pilha, nivel, por));
+        const r = await g2Salvar(estado => g2OpColocar(estado, dados, baia, pilha, nivel, por, permitirIndisp));
         if (!r) return;
         document.getElementById('g2PosModal').classList.remove('show');
         g2Pendente = null;
@@ -6279,7 +6900,7 @@
         g2Render();
         setTimeout(() => { if (g2Piscar === r.baia) { g2Piscar = null; } }, 3500);
         const onde = `Baia ${r.baia} · ${g2PosTexto(r.pilha, r.nivel)}`;
-        toast(r.origem ? `Bag movido: ${onde}` : `Bag posicionado: ${onde}${r.ajustada ? ' (posição ajustada)' : ''}`, 'success', 5000);
+        toast((r.origem ? `Bag movido: ${onde}` : `Bag posicionado: ${onde}${r.ajustada ? ' (posição ajustada)' : ''}`) + (permitirIndisp ? ' · em baia indisponível' : ''), 'success', 5000);
       } catch (err) {
         console.error('[G2] gravar posição', err);
         toast(err.message || 'Falha ao gravar no GitHub.', 'error', 6000);
@@ -6331,6 +6952,7 @@
           <div class="linha"><span>Posição</span><b>${g2PosTexto(bag.pilha, bag.nivel)}</b></div>
           <div class="linha"><span>Entrou</span><b>${g2FmtData(bag.em)} · ${g2Esc(bag.por || '')}</b></div>
           ${bag.movidoEm ? `<div class="linha"><span>Movido</span><b>${g2FmtData(bag.movidoEm)} · ${g2Esc(bag.movidoPor || '')}</b></div>` : ''}
+          ${bag.emIndisponivel ? `<div class="linha"><span>Atenção</span><b style="color:#f5b544;">Colocado com a baia indisponível (${g2Esc(g2MotivoTexto(bag.emIndisponivel))})</b></div>` : ''}
           <div style="display:flex;gap:10px;margin-top:12px;">
             <button type="button" class="g2-btn2" onclick="g2MoverBag('${g2Esc(bag.uc)}')">Mover</button>
             <button type="button" class="g2-btn2 perigo" id="g2BtnRetirarBaia" onclick="g2RetirarDaBaia('${g2Esc(bag.uc)}', this)">Retirar</button>
@@ -6612,7 +7234,7 @@
         const cores = g2MapaCores();
         const agora = new Date();
         const gerado = `Gerado em ${agora.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`
-          + ((localStorage.getItem(G2.respKey) || gv('nome')) ? ` por ${(localStorage.getItem(G2.respKey) || gv('nome')).trim()}` : '')
+          + (usuarioLogadoTexto() ? ` por ${usuarioLogadoTexto()}` : '')
           + (e.atualizadoEm ? ` · Última alteração do mapa: ${g2FmtData(e.atualizadoEm)} (${e.atualizadoPor || '—'})` : '');
 
         // números gerais
@@ -6945,7 +7567,7 @@
           wh.getRow(5 + i).values = [
             g2xData(m.em), rotTipo[m.tipo] || m.tipo,
             m.tipo === 'mover' ? `${m.deBaia} → ${m.baia}` : m.baia,
-            bloq ? g2MotivoTexto({ motivo: m.motivo, obs: m.obs }) + (m.obs && m.motivo !== 'outro' ? ` · ${m.obs}` : '') : g2PosTexto(m.pilha, m.nivel),
+            bloq ? g2MotivoTexto({ motivo: m.motivo, obs: m.obs }) + (m.obs && m.motivo !== 'outro' ? ` · ${m.obs}` : '') : g2PosTexto(m.pilha, m.nivel) + (m.emIndisponivel ? ' · em baia indisponível' : ''),
             bloq ? '' : m.item || '', bloq ? '' : m.desc || '', bloq ? '' : m.uc || '', m.por || ''
           ];
         });
