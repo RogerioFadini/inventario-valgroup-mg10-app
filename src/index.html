@@ -8,7 +8,7 @@
   <!-- Incremente esse número a cada deploy relevante — usado pra detectar
        automaticamente quando uma versão mais nova foi publicada (ver
        verificarAtualizacaoDisponivel em DOMContentLoaded). -->
-  <meta name="app-version" content="27">
+  <meta name="app-version" content="28">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0e1d3b">
   <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
@@ -1600,7 +1600,10 @@
       </div>
       <div class="field" id="loginCampoConf" style="display:none;">
         <label>Confirme a senha</label>
-        <input type="password" id="loginConf" maxlength="8" autocomplete="new-password" onkeydown="if (event.key === 'Enter') authEnviar()">
+        <div class="login-senha">
+          <input type="password" id="loginConf" maxlength="8" autocomplete="new-password" onkeydown="if (event.key === 'Enter') authEnviar()">
+          <button type="button" class="login-olho" onclick="authOlho('loginConf', this)" title="Mostrar senha">👁</button>
+        </div>
       </div>
       <div class="login-erro" id="loginErro"></div>
       <button type="button" class="btn-sub" id="loginBtn" onclick="authEnviar()">Entrar</button>
@@ -1618,9 +1621,9 @@
       </div>
       <button type="button" class="g2-btn2" style="width:100%;" onclick="contaAbrirTroca()">Trocar minha senha</button>
       <div id="contaTrocar" style="display:none;margin-top:12px;">
-        <div class="field"><label>Senha atual</label><input type="password" id="contaAtual" maxlength="8" autocomplete="current-password"></div>
-        <div class="field"><label>Nova senha (8 caracteres)</label><input type="password" id="contaNova" maxlength="8" autocomplete="new-password"></div>
-        <div class="field"><label>Confirme a nova senha</label><input type="password" id="contaConf" maxlength="8" autocomplete="new-password"></div>
+        <div class="field"><label>Senha atual</label><div class="login-senha"><input type="password" id="contaAtual" maxlength="8" autocomplete="current-password"><button type="button" class="login-olho" onclick="authOlho('contaAtual', this)" title="Mostrar senha">👁</button></div></div>
+        <div class="field"><label>Nova senha (8 caracteres)</label><div class="login-senha"><input type="password" id="contaNova" maxlength="8" autocomplete="new-password"><button type="button" class="login-olho" onclick="authOlho('contaNova', this)" title="Mostrar senha">👁</button></div></div>
+        <div class="field"><label>Confirme a nova senha</label><div class="login-senha"><input type="password" id="contaConf" maxlength="8" autocomplete="new-password"><button type="button" class="login-olho" onclick="authOlho('contaConf', this)" title="Mostrar senha">👁</button></div></div>
         <div class="login-erro" id="contaErro"></div>
         <button type="button" class="btn-sub" onclick="contaSalvarSenha()">Salvar nova senha</button>
       </div>
@@ -4245,6 +4248,7 @@
       document.getElementById('loginBtn').textContent = { login: 'Entrar', primeiro: 'Criar administrador', trocar: 'Salvar senha e entrar' }[modo];
       if (modo !== 'primeiro') document.getElementById('loginSenha').value = '';
       document.getElementById('loginConf').value = '';
+      document.querySelectorAll('#loginTela .login-senha input').forEach(i => i.type = 'password');
       document.getElementById('loginMat').readOnly = modo === 'primeiro';
       setTimeout(() => document.getElementById(modo === 'trocar' ? 'loginSenha' : modo === 'primeiro' ? 'loginNome' : 'loginMat')?.focus(), 50);
     }
@@ -4393,7 +4397,7 @@
     function contaAbrirTroca() {
       const el = document.getElementById('contaTrocar');
       el.style.display = el.style.display === 'none' ? '' : 'none';
-      ['contaAtual', 'contaNova', 'contaConf'].forEach(id => document.getElementById(id).value = '');
+      ['contaAtual', 'contaNova', 'contaConf'].forEach(id => { const i = document.getElementById(id); i.value = ''; i.type = 'password'; });
       document.getElementById('contaErro').textContent = '';
     }
     async function contaSalvarSenha() {
