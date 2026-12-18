@@ -8,7 +8,7 @@
   <!-- Incremente esse número a cada deploy relevante — usado pra detectar
        automaticamente quando uma versão mais nova foi publicada (ver
        verificarAtualizacaoDisponivel em DOMContentLoaded). -->
-  <meta name="app-version" content="19">
+  <meta name="app-version" content="20">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0e1d3b">
   <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
@@ -352,7 +352,7 @@
       position: fixed;
       inset: 0;
       background: #0009;
-      z-index: 500;
+      z-index: 700;
       align-items: center;
       justify-content: center;
       flex-direction: column;
@@ -385,7 +385,7 @@
       overflow-y: auto;
     }
 
-    #editModal, #exportModal, #exportProntoModal, #itensEditorModal, #sapModal {
+    #editModal, #exportModal, #exportProntoModal, #itensEditorModal, #sapModal, #g2PosModal, #g2BaiaModal, #g2RetModal {
       display: none;
       position: fixed;
       inset: 0;
@@ -396,7 +396,129 @@
       padding: 20px;
     }
 
-    #editModal.show, #exportModal.show, #exportProntoModal.show, #itensEditorModal.show, #sapModal.show { display: flex; }
+    #editModal.show, #exportModal.show, #exportProntoModal.show, #itensEditorModal.show, #sapModal.show, #g2PosModal.show, #g2BaiaModal.show, #g2RetModal.show { display: flex; }
+
+
+    /* ═══════════════════════ GALPÃO G2 — mapa de baias ═══════════════════════ */
+    .g2-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+    .g2-topo .ptitle { margin-bottom: 0; }
+    .g2-status { color: var(--muted); font-size: 12px; margin: 0 0 16px 13px; min-height: 16px; }
+    .g2-status.erro { color: var(--danger); }
+    .g2-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+    @media (max-width: 600px) { .g2-kpis { grid-template-columns: repeat(2, 1fr); } }
+    .g2-kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+    .g2-kpi span { display: block; color: var(--muted); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+    .g2-kpi b { display: block; font-size: 21px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .g2-kpi small { color: var(--faint); font-size: 11.5px; }
+    .g2-ocup { height: 4px; border-radius: 2px; background: var(--input-bg); margin-top: 7px; overflow: hidden; }
+    .g2-ocup i { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width .4s ease; }
+    .g2-acoes { display: flex; gap: 10px; margin-bottom: 8px; }
+    .g2-acoes .btn-sub { margin-top: 0; flex: 1.5; padding: 0 14px; }
+    .g2-btn2 {
+      flex: 1; height: 46px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--card);
+      color: var(--text); font-family: var(--font); font-size: 14px; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px; transition: border-color .15s, background .15s;
+    }
+    .g2-btn2:hover { border-color: var(--muted); }
+    .g2-btn2.pequeno { flex: none; height: 34px; padding: 0 12px; font-size: 12.5px; }
+    .g2-btn2.perigo { border-color: rgba(229, 72, 77, .55); color: var(--danger); }
+    .g2-btn2.perigo.confirmar { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .g2-link { background: none; border: 0; color: var(--muted); font-family: var(--font); font-size: 12.5px; cursor: pointer; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
+    .g2-busca { position: relative; margin: 12px 0 8px; }
+    .g2-busca input { padding-left: 38px; }
+    .g2-busca svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+    .g2-busca-res { color: var(--muted); font-size: 12px; margin: 0 0 12px 2px; min-height: 16px; }
+    .g2-mapa {
+      display: grid; grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr); gap: 0 8px; background: var(--card);
+      border: 1px solid var(--border); border-radius: var(--rl); padding: 12px 10px;
+    }
+    .g2-lado { color: var(--faint); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; text-align: center; margin-bottom: 8px; }
+    .g2-col { display: flex; flex-direction: column; gap: 7px; }
+    .g2-mapa > div { min-width: 0; }
+    @media (max-width: 480px) {
+      .g2-mapa { grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); gap: 0 5px; padding: 10px 6px; }
+      .g2-baia { padding: 6px 6px 7px 9px; }
+      .g2-baia-top { gap: 5px; }
+      .g2-num { font-size: 14px; min-width: 17px; }
+      .g2-desc { font-size: 10.5px; }
+      .g2-qtd { font-size: 10px; }
+      .g2-mini i { height: 6px; }
+      .g2-corredor span { font-size: 9px; letter-spacing: .25em; }
+    }
+    .g2-corredor { border-left: 2px dashed var(--border); border-right: 2px dashed var(--border); display: flex; align-items: center; justify-content: center; margin-top: 24px; }
+    .g2-corredor span { writing-mode: vertical-rl; transform: rotate(180deg); color: var(--faint); font-size: 10.5px; font-weight: 700; letter-spacing: .35em; text-transform: uppercase; }
+    .g2-baia {
+      position: relative; background: var(--input-bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 7px 9px 8px 11px; cursor: pointer; overflow: hidden; text-align: left; width: 100%; color: var(--text);
+      font-family: var(--font); transition: border-color .15s, box-shadow .15s, opacity .2s;
+    }
+    .g2-baia:hover { border-color: var(--muted); }
+    .g2-baia::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--cor, transparent); }
+    .g2-baia-top { display: flex; align-items: baseline; gap: 7px; }
+    .g2-num { font-size: 15px; font-weight: 700; min-width: 20px; font-variant-numeric: tabular-nums; }
+    .g2-desc { flex: 1; min-width: 0; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .g2-qtd { font-size: 11px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .g2-baia.cheia .g2-qtd { color: var(--danger); }
+    .g2-mini { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; margin-top: 6px; }
+    .g2-mini i { display: block; height: 7px; border-radius: 2px; background: rgba(255, 255, 255, .06); }
+    .g2-baia.vazia .g2-desc { color: var(--faint); font-style: italic; }
+    .g2-baia.destaque { border-color: var(--azul); box-shadow: 0 0 0 2px rgba(7, 143, 235, .35); }
+    .g2-baia.apagada { opacity: .3; }
+    .g2-baia.sugerida { border-color: var(--accent2); animation: g2Pulso 1.4s ease-in-out infinite; }
+    .g2-baia.piscar { animation: g2Flash 1s ease 3; }
+    @keyframes g2Pulso { 0%, 100% { box-shadow: 0 0 0 2px rgba(60, 207, 126, .45); } 50% { box-shadow: 0 0 0 6px rgba(60, 207, 126, .1); } }
+    @keyframes g2Flash { 50% { background: rgba(60, 207, 126, .22); } }
+    .g2-legenda { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+    .g2-chip {
+      display: flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 99px; background: var(--card);
+      border: 1px solid var(--border); font-size: 12px; cursor: pointer; color: var(--text); font-family: var(--font); max-width: 100%;
+    }
+    .g2-chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--cor); flex: none; }
+    .g2-chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .g2-chip small { color: var(--muted); flex: none; }
+    .g2-chip.ativo { border-color: var(--cor); background: color-mix(in srgb, var(--card) 78%, var(--cor)); }
+    .g2-secao { color: var(--faint); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin: 24px 0 6px; }
+    .g2-mov { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border-soft); font-size: 12.5px; }
+    .g2-mov > div { flex: 1; min-width: 0; }
+    .g2-mov small { color: var(--muted); display: block; margin-top: 1px; }
+    .g2-tag { font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px; flex: none; min-width: 64px; text-align: center; }
+    .g2-tag.entrada { color: var(--success); background: rgba(60, 207, 126, .12); }
+    .g2-tag.saida { color: var(--danger); background: rgba(229, 72, 77, .12); }
+    .g2-tag.mover { color: var(--azul); background: rgba(7, 143, 235, .12); }
+    .g2-vazio { color: var(--faint); font-size: 12.5px; padding: 10px 0; }
+
+    /* grade da baia por dentro: 2 níveis × 12 pilhas */
+    .g2-grade { display: grid; grid-template-columns: 38px repeat(12, 1fr); gap: 3px; align-items: center; }
+    .g2-grade .rot { color: var(--muted); font-size: 10px; font-weight: 600; text-align: right; padding-right: 5px; text-transform: uppercase; }
+    .g2-grade .colnum { text-align: center; color: var(--faint); font-size: 9.5px; font-variant-numeric: tabular-nums; }
+    .g2-cel {
+      aspect-ratio: 1 / 1.2; border-radius: 5px; border: 1px solid var(--border); background: var(--input-bg);
+      position: relative; padding: 0; cursor: default; min-width: 0;
+    }
+    .g2-cel.ocupada { background: color-mix(in srgb, var(--input-bg) 30%, var(--cor)); border-color: color-mix(in srgb, var(--cor) 70%, #000); }
+    .g2-cel.clicavel { cursor: pointer; }
+    .g2-cel.livre.clicavel:hover { border-color: var(--accent2); }
+    .g2-cel.bloqueada { opacity: .3; }
+    .g2-cel.sel { outline: 2px solid var(--text); outline-offset: 1px; }
+    .g2-cel.alvo { border: 2px solid var(--accent2); background: rgba(60, 207, 126, .25); animation: g2Pulso 1.4s ease-in-out infinite; }
+    .g2-cel.proprio { border: 2px dashed var(--azul); }
+    .g2-info { background: var(--input-bg); border: 1px solid var(--border); border-radius: var(--r); padding: 12px 14px; font-size: 12.5px; line-height: 1.75; margin-top: 12px; }
+    .g2-info .linha { display: flex; justify-content: space-between; gap: 12px; }
+    .g2-info .linha span { color: var(--muted); }
+    .g2-info .linha b { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+    .g2-destino {
+      display: flex; align-items: center; gap: 14px; border-radius: 12px; padding: 12px 14px; margin: 14px 0 12px;
+      background: color-mix(in srgb, var(--card) 82%, var(--accent)); border: 1px solid var(--accent);
+    }
+    .g2-destino .rotulo { color: var(--muted); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+    .g2-destino .grande { font-size: 26px; font-weight: 700; line-height: 1.1; white-space: nowrap; }
+    .g2-destino .pos { font-weight: 600; font-size: 14px; }
+    .g2-destino small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; line-height: 1.4; }
+    .g2-destino.sem { background: var(--input-bg); border-color: var(--danger); }
+    .g2-aviso { background: rgba(245, 158, 11, .1); border: 1px solid rgba(245, 158, 11, .35); color: #f5b544; border-radius: var(--r); padding: 9px 12px; font-size: 12.5px; margin-top: 10px; line-height: 1.45; }
+    .g2-itens-baia .g2-mov { padding: 7px 0; }
+    .g2-cor { width: 10px; height: 10px; border-radius: 50%; background: var(--cor); flex: none; }
+    #g2PosModal .config-box, #g2BaiaModal .config-box, #g2RetModal .config-box { max-width: 540px; }
 
     /* ─── Comparar com SAP (abas dos silos) ─── */
     .btn-sap {
@@ -460,6 +582,11 @@
       padding: 10px 16px;
       cursor: pointer;
       transition: border-color .15s, color .15s;
+    }
+
+    @media (max-width: 480px) {
+      .tabbar { gap: 2px; padding: 12px 10px 0; }
+      .tab-btn { padding: 10px 4px; font-size: 13px; }
     }
 
     .tab-btn.active {
@@ -1423,6 +1550,7 @@
     <button type="button" class="tab-btn active" id="tabBtnNovo" onclick="mudarAba('novo')">Novo Lançamento</button>
     <button type="button" class="tab-btn" id="tabBtnLista" onclick="mudarAba('lista')">Lançamentos</button>
     <button type="button" class="tab-btn" id="tabBtnSilos" onclick="mudarAba('silos')">Cálculos Silos</button>
+    <button type="button" class="tab-btn" id="tabBtnG2" onclick="mudarAba('g2')">Galpão G2</button>
   </div>
 
   <main id="viewNovo">
@@ -1610,6 +1738,128 @@
     </div>
     <div id="pendentesCards"></div>
   </main>
+  <!-- ═══════════ Galpão G2 — mapa de baias (ver "GALPÃO G2" no script) ═══════════ -->
+  <main id="viewG2" style="display:none;">
+    <div class="g2-topo">
+      <div class="ptitle">Galpão G2</div>
+      <button type="button" class="g2-btn2 pequeno" onclick="g2Carregar(true)" title="Buscar o mapa mais recente no GitHub">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        Atualizar
+      </button>
+    </div>
+    <div class="g2-status" id="g2Status">Carregando…</div>
+    <div class="g2-kpis" id="g2Kpis"></div>
+
+    <div class="g2-acoes">
+      <button type="button" class="btn-sub" onclick="g2IniciarPosicionar()"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Posicionar bag</button>
+      <button type="button" class="g2-btn2" onclick="g2AbrirRetirar()">
+        <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+        Retirar bag
+      </button>
+    </div>
+    <button type="button" class="g2-link" onclick="g2PosAbrir({}, 'entrada')">Etiqueta ilegível? Digitar os dados do bag</button>
+
+    <div class="g2-busca">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input type="text" id="g2Busca" placeholder="Buscar UC, item, descrição ou lote" oninput="g2Render()" autocomplete="off">
+    </div>
+    <div class="g2-busca-res" id="g2BuscaRes"></div>
+
+    <div class="g2-mapa" id="g2Mapa"></div>
+    <div class="g2-legenda" id="g2Legenda"></div>
+
+    <div class="g2-secao">Últimas movimentações</div>
+    <div id="g2Historico"></div>
+  </main>
+
+  <!-- G2: posicionar / mover bag -->
+  <div id="g2PosModal" onclick="if (event.target === this) g2FecharPos()">
+    <div class="config-box">
+      <div class="ctitle" id="g2PosTitulo" style="margin-bottom:12px;">Posicionar bag</div>
+      <div class="g2">
+        <div class="field">
+          <label>Unidade comercial (UC) <span class="req">*</span></label>
+          <input type="text" inputmode="numeric" id="g2PosUc" maxlength="24" oninput="g2PosUcMudou()" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>Lote</label>
+          <input type="text" inputmode="numeric" id="g2PosLote" maxlength="12" autocomplete="off">
+        </div>
+      </div>
+      <div class="field" style="margin-top:12px;">
+        <label>Item <span class="req">*</span></label>
+        <select id="g2PosItem" onchange="g2PosItemMudou()"></select>
+      </div>
+      <div class="g2" style="margin-top:12px;">
+        <div class="field">
+          <label>Peso (kg)</label>
+          <input type="text" inputmode="decimal" id="g2PosPeso" maxlength="12" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>Responsável</label>
+          <input type="text" id="g2PosResp" maxlength="60" autocomplete="off">
+        </div>
+      </div>
+      <div id="g2PosAviso"></div>
+
+      <div class="g2-destino" id="g2PosDestino">
+        <div>
+          <div class="rotulo">Destino</div>
+          <div class="grande" id="g2PosBaiaTxt">—</div>
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div class="pos" id="g2PosPosTxt"></div>
+          <small id="g2PosMotivo"></small>
+        </div>
+      </div>
+      <div class="field">
+        <label>Trocar baia</label>
+        <select id="g2PosBaiaSel" onchange="g2PosEscolherBaia(this.value)"></select>
+      </div>
+      <div style="color:var(--faint);font-size:11.5px;margin:12px 0 6px;">Toque numa posição livre para escolher outra pilha/nível.</div>
+      <div class="g2-grade" id="g2PosGrade"></div>
+
+      <div style="display:flex;gap:10px;margin-top:18px;">
+        <button type="button" class="btn-sub" id="g2PosBtn" style="margin-top:0;" onclick="g2PosConfirmar()">Confirmar</button>
+        <button type="button" class="g2-btn2" style="flex:none;padding:0 20px;" onclick="g2FecharPos()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- G2: baia por dentro -->
+  <div id="g2BaiaModal" onclick="if (event.target === this) g2FecharBaia()">
+    <div class="config-box">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+        <div>
+          <div class="ctitle" id="g2BaiaTitulo" style="margin-bottom:2px;">Baia</div>
+          <div id="g2BaiaSub" style="color:var(--muted);font-size:12.5px;"></div>
+        </div>
+        <button type="button" class="g2-btn2 pequeno" onclick="g2FecharBaia()">Fechar</button>
+      </div>
+      <div class="g2-grade" id="g2BaiaGrade" style="margin-top:16px;"></div>
+      <div id="g2BaiaBag"></div>
+      <div class="g2-secao" style="margin-top:18px;">Materiais na baia</div>
+      <div class="g2-itens-baia" id="g2BaiaItens"></div>
+    </div>
+  </div>
+
+  <!-- G2: retirar bag -->
+  <div id="g2RetModal" onclick="if (event.target === this) g2FecharRet()">
+    <div class="config-box">
+      <div class="ctitle" style="margin-bottom:12px;">Retirar bag do G2</div>
+      <div class="field">
+        <label>Unidade comercial (UC)</label>
+        <input type="text" inputmode="numeric" id="g2RetUc" maxlength="24" placeholder="Leia a etiqueta ou digite a UC" oninput="g2RetBuscar()" autocomplete="off">
+      </div>
+      <button type="button" class="g2-btn2" style="width:100%;margin-top:10px;" onclick="g2RetLer()"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Ler etiqueta</button>
+      <div id="g2RetInfo"></div>
+      <div style="display:flex;gap:10px;margin-top:18px;">
+        <button type="button" class="btn-sub" id="g2RetBtn" style="margin-top:0;" onclick="g2RetConfirmar()" disabled>Retirar</button>
+        <button type="button" class="g2-btn2" style="flex:none;padding:0 20px;" onclick="g2FecharRet()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Comparar com SAP (abas dos silos) — ver abrirComparacaoSAP -->
   <div id="sapModal" onclick="if (event.target === this) fecharComparacaoSAP()">
     <div class="config-box" style="max-width:420px;">
@@ -3857,84 +4107,93 @@
     }
 
     // ─── Fotografar: OCR + QR Code com uma foto só ───────────────────────────────
-    async function fotografarEtiqueta() {
-      try {
-        const Camera = window?.Capacitor?.Plugins?.Camera;
-        let foto, base64, base64Barcode, canvasBarcode = null;
+    // Câmera + QR Code + OCR de uma etiqueta. Devolve { uc, ucBruta, texto, dados }
+    // (dados = parsearEtiqueta do texto) ou null se a foto não foi tirada.
+    // status(mostrar, mensagem) mostra o andamento da leitura. Usada pelo
+    // "Novo Lançamento" e pelo Galpão G2. Erros (inclusive cancelar a câmera)
+    // sobem para quem chamou.
+    async function capturarELerEtiqueta(status = () => {}) {
+      const Camera = window?.Capacitor?.Plugins?.Camera;
+      let foto, base64, base64Barcode, canvasBarcode = null;
 
-        if (Camera) {
-          foto = await Camera.getPhoto({
-            quality: 92,
-            allowEditing: false,
-            resultType: 'uri',
-            source: 'CAMERA',
-            correctOrientation: true
-          });
+      if (Camera) {
+        foto = await Camera.getPhoto({
+          quality: 92,
+          allowEditing: false,
+          resultType: 'uri',
+          source: 'CAMERA',
+          correctOrientation: true
+        });
 
-          console.log('[Camera] path:', foto.path, '| webPath:', foto.webPath);
+        console.log('[Camera] path:', foto.path, '| webPath:', foto.webPath);
 
-          if (!foto.webPath && !foto.path) {
-            toast('Falha ao capturar imagem.', 'error', 5000);
-            return;
-          }
-
-          base64 = await webPathParaBase64(foto.webPath);
-          base64Barcode = base64;
-          console.log('[Camera] base64 length:', base64.length);
-        } else {
-          const file = await capturarFotoWeb();
-          // Base em resolução mais alta (2000px) pro barcode/QR — código de
-          // barras se beneficia de mais detalhe, principalmente 1D e DATA_MATRIX.
-          const canvasBase = await _imageFileParaCanvas(file, 2000);
-          canvasBarcode = canvasBase;
-          base64Barcode = _canvasParaBase64(canvasBase, 0.9);
-
-          // Pro Cloud Vision, uma imagem bem menor/mais comprimida já é
-          // suficiente pra ler texto de etiqueta, e acelera bastante o envio
-          // — importante com sinal fraco no galpão. Reaproveita o canvas já
-          // decodificado, só reduz o tamanho (sem reler o arquivo).
-          const canvasParaOCR = _paraCinza(_redimensionarCanvas(canvasBase, 1280));
-          base64 = _canvasParaBase64(canvasParaOCR, 0.8);
-          foto = { path: null, webPath: null };
+        if (!foto.webPath && !foto.path) {
+          toast('Falha ao capturar imagem.', 'error', 5000);
+          return null;
         }
 
-        setAiStatus(true, 'Lendo QR Code e texto da etiqueta...');
+        base64 = await webPathParaBase64(foto.webPath);
+        base64Barcode = base64;
+        console.log('[Camera] base64 length:', base64.length);
+      } else {
+        const file = await capturarFotoWeb();
+        // Base em resolução mais alta (2000px) pro barcode/QR — código de
+        // barras se beneficia de mais detalhe, principalmente 1D e DATA_MATRIX.
+        const canvasBase = await _imageFileParaCanvas(file, 2000);
+        canvasBarcode = canvasBase;
+        base64Barcode = _canvasParaBase64(canvasBase, 0.9);
 
-        const [resultadoOCR, resultadoQR] = await Promise.allSettled([
+        // Pro Cloud Vision, uma imagem bem menor/mais comprimida já é
+        // suficiente pra ler texto de etiqueta, e acelera bastante o envio
+        // — importante com sinal fraco no galpão. Reaproveita o canvas já
+        // decodificado, só reduz o tamanho (sem reler o arquivo).
+        const canvasParaOCR = _paraCinza(_redimensionarCanvas(canvasBase, 1280));
+        base64 = _canvasParaBase64(canvasParaOCR, 0.8);
+        foto = { path: null, webPath: null };
+      }
+
+      status(true, 'Lendo QR Code e texto da etiqueta...');
+      let resultadoOCR, resultadoQR;
+      try {
+        [resultadoOCR, resultadoQR] = await Promise.allSettled([
           rodarOCR(foto, base64),
           rodarBarcode(foto, base64Barcode, canvasBarcode)
         ]);
+      } finally {
+        status(false);
+      }
 
-        setAiStatus(false);
+      const ucBruta = resultadoQR.status === 'fulfilled' && resultadoQR.value ? String(resultadoQR.value).trim() : '';
+      if (ucBruta) console.log('[QR] lido:', ucBruta);
+      else console.warn('[QR] não detectado:', resultadoQR.reason?.message ?? 'sem resultado');
 
-        if (resultadoQR.status === 'fulfilled' && resultadoQR.value) {
-          const uc = resultadoQR.value.trim();
-          if (uc) {
-            const ucFormatada = normalizarUC(uc);
-            document.getElementById('uc').value = ucFormatada;
-            highlightField('uc');
-            console.log('[QR] lido:', uc);
-          }
-        } else {
-          console.warn('[QR] não detectado:', resultadoQR.reason?.message ?? 'sem resultado');
+      const texto = resultadoOCR.status === 'fulfilled' && resultadoOCR.value ? resultadoOCR.value : null;
+      if (texto) console.log('[OCR] texto:\n', texto);
+      else console.warn('[OCR] falhou:', resultadoOCR.reason?.message ?? 'sem resultado');
+
+      return { uc: ucBruta ? normalizarUC(ucBruta) : null, ucBruta, texto, dados: texto ? parsearEtiqueta(texto) : null };
+    }
+
+    function erroDeCancelamento(err) {
+      const msg = (err?.message ?? '').toLowerCase();
+      return msg.includes('cancel') || msg.includes('user cancelled');
+    }
+
+    async function fotografarEtiqueta() {
+      try {
+        const r = await capturarELerEtiqueta(setAiStatus);
+        if (!r) return;
+        if (r.uc) {
+          document.getElementById('uc').value = r.uc;
+          highlightField('uc');
         }
-
-        if (resultadoOCR.status === 'fulfilled' && resultadoOCR.value) {
-          const texto = resultadoOCR.value;
-          console.log('[OCR] texto:\n', texto);
-          const dados = parsearEtiqueta(texto);
-          aplicarCamposIA(dados);
-        } else {
-          console.warn('[OCR] falhou:', resultadoOCR.reason?.message ?? 'sem resultado');
-          toast('OCR não identificou texto. Melhore a iluminação e tente novamente.', 'info', 5000);
-        }
-
+        if (r.dados) aplicarCamposIA(r.dados);
+        else toast('OCR não identificou texto. Melhore a iluminação e tente novamente.', 'info', 5000);
       } catch (err) {
         setAiStatus(false);
         console.error('[fotografarEtiqueta]', err);
-        const msg = err?.message ?? '';
-        if (msg.toLowerCase().includes('cancel') || msg.toLowerCase().includes('user cancelled')) return;
-        toast(`Erro: ${msg}`, 'error', 5000);
+        if (erroDeCancelamento(err)) return;
+        toast(`Erro: ${err?.message ?? ''}`, 'error', 5000);
       }
     }
 
@@ -4928,7 +5187,7 @@
     // Lançamento sendo digitado, janela aberta ou envio pendente = não recarrega.
     async function appOcupadoParaAtualizar() {
       if (atualizacaoEmAndamento) return true;
-      if (document.querySelector('#configModal.show, #editModal.show, #exportModal.show, #exportProntoModal.show, #itensEditorModal.show, #sapModal.show, #ov.show')) return true;
+      if (document.querySelector('#configModal.show, #editModal.show, #exportModal.show, #exportProntoModal.show, #itensEditorModal.show, #sapModal.show, #g2PosModal.show, #g2BaiaModal.show, #g2RetModal.show, #ov.show')) return true;
       if (['uc', 'lote', 'peso'].some(id => (document.getElementById(id)?.value || '').trim())) return true;
       try { if ((await getFila()).length) return true; } catch (e) { return true; }
       return false;
@@ -5215,13 +5474,867 @@
       document.getElementById('viewExportados').style.display = aba === 'exportados' ? '' : 'none';
       document.getElementById('viewPendentes').style.display = aba === 'pendentes' ? '' : 'none';
       document.getElementById('viewSilos').style.display = aba === 'silos' ? '' : 'none';
+      document.getElementById('viewG2').style.display = aba === 'g2' ? '' : 'none';
       document.getElementById('tabBtnNovo').classList.toggle('active', aba === 'novo');
       document.getElementById('tabBtnLista').classList.toggle('active', aba === 'lista');
       document.getElementById('tabBtnSilos').classList.toggle('active', aba === 'silos');
+      document.getElementById('tabBtnG2').classList.toggle('active', aba === 'g2');
       document.getElementById('btnExportadosHeader').classList.toggle('ativo', aba === 'exportados');
       document.getElementById('btnPendentesHeader').classList.toggle('ativo', aba === 'pendentes');
       if (aba === 'exportados') renderExportadosCards();
+      if (aba === 'g2') g2AoAbrir();
     }
+
+    // ═════════════════════════════════════════════════════════════════════════════
+    // GALPÃO G2 — mapa de baias
+    // ═════════════════════════════════════════════════════════════════════════════
+    // 24 baias, 12 de cada lado do corredor (esquerda 13→24, direita 12→1, de cima
+    // para baixo). Cada baia tem 12 pilhas × 2 níveis = 24 bags.
+    //
+    // O mapa é o arquivo galpoes/G2.json do repositório de dados (o mesmo dos
+    // lançamentos). Formato:
+    //   { galpao, layout, atualizadoEm, atualizadoPor,
+    //     baias: { "1": { bags: [ {uc, item, desc, lote, peso, causa,
+    //                              pilha (1-12), nivel (1 = baixo, 2 = cima),
+    //                              em, por} ] }, ... "24": {...} },
+    //     historico: [ {tipo: entrada|saida|mover, em, por, uc, item, desc,
+    //                   baia, pilha, nivel, deBaia?}, ... ] (mais novo primeiro) }
+    //
+    // Gravação: relê o arquivo, aplica a operação no estado mais novo e grava com
+    // o sha lido. Se outro aparelho gravou no meio, o GitHub recusa (409) e a
+    // operação é refeita sobre o estado novo — nada se perde.
+    //
+    // Sugestão de baia (bag bipado):
+    //   1) baia que já tem o mesmo item e tem espaço (só com esse item primeiro,
+    //      depois a com mais bags dele, depois a de número menor);
+    //   2) senão, a baia vazia mais próxima da baia 1;
+    //   3) senão, a baia com espaço e menos itens diferentes (avisa que mistura).
+    // Posição na baia: próxima livre na ordem pilha 1 baixo, pilha 1 cima, pilha
+    // 2 baixo… — nunca "cima" sem bag embaixo.
+    const G2 = {
+      arquivo: 'galpoes/G2.json',
+      totalBaias: 24,
+      pilhas: 12,
+      niveis: 2,
+      ladoEsquerdo: [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
+      ladoDireito: [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+      cacheKey: 'valgroup_mg10_g2_cache',
+      respKey: 'valgroup_mg10_g2_responsavel',
+      maxHistorico: 300,
+      cores: ['#3ccf7e', '#078feb', '#f59e0b', '#e5484d', '#a78bfa', '#22d3ee',
+              '#f472b6', '#84cc16', '#fb923c', '#2dd4bf', '#eab308', '#818cf8'],
+    };
+    G2.capacidade = G2.pilhas * G2.niveis;
+
+    let g2Estado = null;          // conteúdo do G2.json
+    let g2Origem = '';            // 'github' | 'cache' | 'novo'
+    let g2UltimaBusca = 0;
+    let g2Filtro = null;          // código do item destacado pela legenda
+    let g2Pendente = null;        // bag no pop-up de posicionar/mover
+    let g2BaiaAberta = null;      // número da baia no pop-up da baia
+    let g2BagSelecionado = null;  // UC selecionada no pop-up da baia
+    let g2RetUcAchada = null;     // UC encontrada no pop-up de retirar
+    let g2Piscar = null;          // baia que acabou de receber bag
+
+    // ── utilidades ──────────────────────────────────────────────────────────────
+    function g2Esc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function g2Cod(item) { return String(item || '').split(' - ')[0].trim().toUpperCase(); }
+    function g2DescDe(item) { return String(item || '').split(' - ').slice(1).join(' - ').trim(); }
+    function g2Num(v) {
+      const t = String(v ?? '').trim().replace(/\s/g, '');
+      if (!t) return 0;
+      const n = parseFloat(t.replace(/\./g, '').replace(',', '.'));
+      return isFinite(n) ? n : 0;
+    }
+    function g2FmtKg(kg) { return kg >= 1000 ? (kg / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' t' : Math.round(kg).toLocaleString('pt-BR') + ' kg'; }
+    function g2FmtData(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    }
+    function g2PosTexto(pilha, nivel) { return `Pilha ${pilha} · ${nivel === 2 ? 'em cima' : 'embaixo'}`; }
+    function g2UcCurta(uc) { const u = String(uc || ''); return u.length > 8 ? '…' + u.slice(-8) : u; }
+    function g2Esperar(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+    function g2EstadoVazio() {
+      const baias = {};
+      for (let n = 1; n <= G2.totalBaias; n++) baias[n] = { bags: [] };
+      return {
+        galpao: 'G2',
+        descricao: 'Galpão 2 — 24 baias (12 de cada lado do corredor), 12 pilhas × 2 níveis por baia',
+        layout: { pilhasPorBaia: G2.pilhas, niveis: G2.niveis, ladoEsquerdo: G2.ladoEsquerdo, ladoDireito: G2.ladoDireito },
+        atualizadoEm: null,
+        atualizadoPor: null,
+        baias,
+        historico: []
+      };
+    }
+
+    // Garante a estrutura completa (arquivo editado à mão no GitHub, versão antiga…).
+    function g2Normalizar(e) {
+      const base = g2EstadoVazio();
+      if (!e || typeof e !== 'object') return base;
+      const out = { ...base, ...e, baias: {}, historico: Array.isArray(e.historico) ? e.historico : [] };
+      for (let n = 1; n <= G2.totalBaias; n++) {
+        const bags = Array.isArray(e.baias?.[n]?.bags) ? e.baias[n].bags : [];
+        out.baias[n] = { ...(e.baias?.[n] || {}), bags: bags.filter(b => b && b.uc) };
+      }
+      return out;
+    }
+
+    // ── posições dentro da baia ─────────────────────────────────────────────────
+    function g2Indice(pilha, nivel) { return (pilha - 1) * G2.niveis + (nivel - 1); }
+
+    function g2Slots(baia, ignorarUc = null) {
+      const slots = new Array(G2.capacidade).fill(null);
+      for (const b of baia.bags) {
+        if (b.uc === ignorarUc) continue;
+        const i = g2Indice(b.pilha, b.nivel);
+        if (i >= 0 && i < G2.capacidade) slots[i] = b;
+      }
+      return slots;
+    }
+
+    function g2PosicaoValida(baia, pilha, nivel, ignorarUc = null) {
+      if (!(pilha >= 1 && pilha <= G2.pilhas && nivel >= 1 && nivel <= G2.niveis)) return false;
+      const slots = g2Slots(baia, ignorarUc);
+      if (slots[g2Indice(pilha, nivel)]) return false;
+      return nivel === 1 || !!slots[g2Indice(pilha, nivel - 1)];
+    }
+
+    function g2ProximaPosicao(baia, ignorarUc = null) {
+      for (let pilha = 1; pilha <= G2.pilhas; pilha++) {
+        for (let nivel = 1; nivel <= G2.niveis; nivel++) {
+          if (g2PosicaoValida(baia, pilha, nivel, ignorarUc)) return { pilha, nivel };
+        }
+      }
+      return null;
+    }
+
+    function g2Ocupados(baia, ignorarUc = null) { return baia.bags.filter(b => b.uc !== ignorarUc).length; }
+
+    // Bag de cima sem bag embaixo (o de baixo saiu) desce para o chão.
+    function g2AssentarPilhas(baia) {
+      const desceram = [];
+      for (let pilha = 1; pilha <= G2.pilhas; pilha++) {
+        const slots = g2Slots(baia);
+        for (let nivel = 2; nivel <= G2.niveis; nivel++) {
+          const bag = slots[g2Indice(pilha, nivel)];
+          if (bag && !slots[g2Indice(pilha, nivel - 1)]) { bag.nivel = nivel - 1; desceram.push(bag.uc); }
+        }
+      }
+      return desceram;
+    }
+
+    function g2AcharBag(estado, uc) {
+      if (!uc) return null;
+      for (let n = 1; n <= G2.totalBaias; n++) {
+        const bag = estado.baias[n].bags.find(b => b.uc === uc);
+        if (bag) return { baia: n, bag };
+      }
+      return null;
+    }
+
+    // Resumo da baia: item principal, itens distintos, peso.
+    function g2ResumoBaia(baia, ignorarUc = null) {
+      const porItem = new Map();
+      let peso = 0;
+      for (const b of baia.bags) {
+        if (b.uc === ignorarUc) continue;
+        peso += g2Num(b.peso);
+        const c = g2Cod(b.item);
+        const r = porItem.get(c) || { codigo: c, desc: b.desc || '', qtd: 0, peso: 0 };
+        r.qtd++; r.peso += g2Num(b.peso);
+        porItem.set(c, r);
+      }
+      const itens = [...porItem.values()].sort((a, b) => b.qtd - a.qtd || a.codigo.localeCompare(b.codigo));
+      return { itens, principal: itens[0] || null, qtd: g2Ocupados(baia, ignorarUc), peso };
+    }
+
+    // ── regra de sugestão ───────────────────────────────────────────────────────
+    function g2SugerirBaia(estado, codigoItem, ignorarUc = null) {
+      const info = [];
+      for (let n = 1; n <= G2.totalBaias; n++) {
+        const baia = estado.baias[n];
+        const bags = baia.bags.filter(b => b.uc !== ignorarUc);
+        const mesmo = codigoItem ? bags.filter(b => g2Cod(b.item) === codigoItem).length : 0;
+        info.push({ n, qtd: bags.length, livre: !!g2ProximaPosicao(baia, ignorarUc), mesmo, outros: bags.length - mesmo,
+                    distintos: new Set(bags.map(b => g2Cod(b.item))).size });
+      }
+      if (codigoItem) {
+        const comItem = info.filter(i => i.mesmo > 0 && i.livre)
+          .sort((a, b) => (a.outros > 0) - (b.outros > 0) || b.mesmo - a.mesmo || a.n - b.n);
+        if (comItem.length) {
+          const i = comItem[0];
+          return { baia: i.n, motivo: `Já tem ${i.mesmo} bag${i.mesmo > 1 ? 's' : ''} deste item${i.outros ? ' (baia mista)' : ''}.` };
+        }
+      }
+      const vazia = info.find(i => i.qtd === 0);
+      if (vazia) {
+        return { baia: vazia.n, motivo: codigoItem ? 'Item novo no galpão: primeira baia vazia a partir da baia 1.' : 'Item não identificado: primeira baia vazia. Escolha o item para usar a regra.' };
+      }
+      const comEspaco = info.filter(i => i.livre).sort((a, b) => a.distintos - b.distintos || a.qtd - b.qtd || a.n - b.n);
+      if (comEspaco.length) return { baia: comEspaco[0].n, motivo: 'Sem baia vazia: esta vai ficar com itens misturados.', misturar: true };
+      return null;
+    }
+
+    // ── operações (sempre sobre o estado mais novo, dentro de g2Salvar) ─────────
+    function g2Agora() { return new Date().toISOString(); }
+
+    function g2Registrar(estado, mov) {
+      estado.historico.unshift(mov);
+      if (estado.historico.length > G2.maxHistorico) estado.historico.length = G2.maxHistorico;
+    }
+
+    function g2OpColocar(estado, dados, baiaNum, pilha, nivel, por) {
+      const agora = g2Agora();
+      let origem = null;
+      for (let n = 1; n <= G2.totalBaias; n++) {
+        const i = estado.baias[n].bags.findIndex(b => b.uc === dados.uc);
+        if (i >= 0) {
+          origem = { baia: n, bag: estado.baias[n].bags[i] };
+          estado.baias[n].bags.splice(i, 1);
+          g2AssentarPilhas(estado.baias[n]);
+          break;
+        }
+      }
+      const baia = estado.baias[baiaNum];
+      let ajustada = false;
+      if (!g2PosicaoValida(baia, pilha, nivel)) {
+        const prox = g2ProximaPosicao(baia);
+        if (!prox) throw new Error(`A baia ${baiaNum} ficou cheia (outro aparelho gravou antes). Escolha outra baia.`);
+        ({ pilha, nivel } = prox);
+        ajustada = true;
+      }
+      const bag = {
+        uc: dados.uc, item: dados.item, desc: dados.desc, lote: dados.lote || '', peso: dados.peso || '',
+        causa: dados.causa || origem?.bag?.causa || '', pilha, nivel,
+        em: origem?.bag?.em || agora, por: origem?.bag?.por || por
+      };
+      if (origem) { bag.movidoEm = agora; bag.movidoPor = por; }
+      baia.bags.push(bag);
+      const tipo = origem ? 'mover' : 'entrada';
+      g2Registrar(estado, { tipo, em: agora, por, uc: bag.uc, item: bag.item, desc: bag.desc, baia: baiaNum, pilha, nivel,
+                            ...(origem ? { deBaia: origem.baia } : {}) });
+      return {
+        baia: baiaNum, pilha, nivel, ajustada, origem,
+        mensagem: origem ? `move ${bag.uc} da baia ${origem.baia} para a ${baiaNum}` : `${bag.uc} na baia ${baiaNum}`
+      };
+    }
+
+    function g2OpRetirar(estado, uc, por) {
+      const achado = g2AcharBag(estado, uc);
+      if (!achado) throw new Error('Este bag não está mais no G2 (outro aparelho já retirou?).');
+      const baia = estado.baias[achado.baia];
+      baia.bags = baia.bags.filter(b => b.uc !== uc);
+      const desceram = g2AssentarPilhas(baia);
+      g2Registrar(estado, { tipo: 'saida', em: g2Agora(), por, uc, item: achado.bag.item, desc: achado.bag.desc,
+                            baia: achado.baia, pilha: achado.bag.pilha, nivel: achado.bag.nivel });
+      return { baia: achado.baia, bag: achado.bag, desceram, mensagem: `retira ${uc} da baia ${achado.baia}` };
+    }
+
+    // ── GitHub ──────────────────────────────────────────────────────────────────
+    function g2UrlArquivo(comRef) {
+      const base = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${G2.arquivo}`;
+      return comRef ? `${base}?ref=${GITHUB_BRANCH}&t=${Date.now()}` : base;
+    }
+
+    async function g2Buscar(token) {
+      const r = await githubRequest('GET', g2UrlArquivo(true), null, token);
+      if (r.status === 404) return { estado: g2EstadoVazio(), sha: null, novo: true };
+      if (!r.ok) {
+        const e = new Error(r.status === 401 || r.status === 403 ? 'Token sem acesso ao repositório de dados.' : `GitHub respondeu ${r.status}.`);
+        e.status = r.status;
+        throw e;
+      }
+      const dados = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+      return { estado: g2Normalizar(JSON.parse(base64Utf8Decode(dados.content))), sha: dados.sha, novo: false };
+    }
+
+    function g2GuardarCache() {
+      try { localStorage.setItem(G2.cacheKey, JSON.stringify({ estado: g2Estado, em: g2Agora() })); } catch (e) { }
+    }
+
+    async function g2Carregar(forcar = false) {
+      const statusEl = document.getElementById('g2Status');
+      if (!g2Estado) {
+        try {
+          const c = JSON.parse(localStorage.getItem(G2.cacheKey) || 'null');
+          if (c?.estado) { g2Estado = g2Normalizar(c.estado); g2Origem = 'cache'; g2Render(); }
+        } catch (e) { }
+      }
+      const token = await getGithubToken();
+      if (!token) {
+        statusEl.textContent = 'Configure o token do GitHub (engrenagem no topo) para ver e gravar o mapa.';
+        statusEl.classList.add('erro');
+        if (!g2Estado) { g2Estado = g2EstadoVazio(); g2Render(); }
+        return;
+      }
+      if (!forcar && g2Origem === 'github' && Date.now() - g2UltimaBusca < 20000) return;
+      statusEl.classList.remove('erro');
+      statusEl.textContent = g2Estado ? 'Atualizando…' : 'Carregando o mapa…';
+      try {
+        const r = await g2Buscar(token);
+        g2Estado = r.estado;
+        g2Origem = r.novo ? 'novo' : 'github';
+        g2UltimaBusca = Date.now();
+        g2GuardarCache();
+        g2Render();
+      } catch (err) {
+        console.warn('[G2] falha ao buscar o mapa:', err);
+        statusEl.textContent = (g2Estado ? 'Sem conexão: mostrando a última versão baixada. ' : 'Não foi possível carregar o mapa. ') + (err.message || '');
+        statusEl.classList.add('erro');
+        if (!g2Estado) { g2Estado = g2EstadoVazio(); g2Render(); }
+      }
+    }
+
+    // Aplica a operação sobre o estado mais novo do GitHub e grava (com novas
+    // tentativas se outro aparelho gravou no meio). Devolve o resultado da operação.
+    async function g2Salvar(operacao, msgCarregando = 'Gravando no GitHub…') {
+      const token = await getGithubToken();
+      if (!token) { toast('Configure o token do GitHub primeiro.', 'error'); abrirConfig(); return null; }
+      setLoad(true, msgCarregando);
+      try {
+        for (let tentativa = 1; tentativa <= 5; tentativa++) {
+          const atual = await g2Buscar(token);
+          const novo = JSON.parse(JSON.stringify(atual.estado));
+          const resultado = operacao(novo);
+          novo.atualizadoEm = g2Agora();
+          novo.atualizadoPor = g2Responsavel();
+          const body = {
+            message: `G2: ${resultado.mensagem} (${novo.atualizadoPor})`,
+            content: base64Utf8(JSON.stringify(novo, null, 1)),
+            branch: GITHUB_BRANCH
+          };
+          if (atual.sha) body.sha = atual.sha;
+          const r = await githubRequest('PUT', g2UrlArquivo(false), body, token);
+          if (r.ok) {
+            g2Estado = novo;
+            g2Origem = 'github';
+            g2UltimaBusca = Date.now();
+            g2GuardarCache();
+            return resultado;
+          }
+          if ((r.status === 409 || r.status === 422) && tentativa < 5) {
+            console.warn(`[G2] conflito ao gravar (${r.status}), refazendo sobre a versão nova…`);
+            await g2Esperar(300 * tentativa);
+            continue;
+          }
+          throw new Error(r.status === 401 || r.status === 403 ? 'Token sem permissão de escrita no repositório de dados.' : `GitHub respondeu ${r.status}.`);
+        }
+      } finally {
+        setLoad(false);
+      }
+      return null;
+    }
+
+    function g2Responsavel() {
+      return (document.getElementById('g2PosResp')?.value || localStorage.getItem(G2.respKey) || gv('nome') || 'Sem nome').trim();
+    }
+
+    // ── cores por item (cores distintas para os itens presentes) ────────────────
+    function g2MapaCores() {
+      const codigos = new Set();
+      if (g2Estado) for (let n = 1; n <= G2.totalBaias; n++) for (const b of g2Estado.baias[n].bags) codigos.add(g2Cod(b.item));
+      const cores = new Map();
+      [...codigos].sort().forEach((c, i) => cores.set(c, G2.cores[i % G2.cores.length]));
+      return cores;
+    }
+    function g2Cor(cores, item) { return cores.get(g2Cod(item)) || '#93a6c4'; }
+
+    // ── tela principal ──────────────────────────────────────────────────────────
+    function g2AoAbrir() {
+      g2Render();
+      g2Carregar(false);
+    }
+
+    function g2BagBateBusca(b, termo) {
+      if (!termo) return false;
+      return [b.uc, b.item, b.desc, b.lote].some(v => String(v || '').toUpperCase().includes(termo));
+    }
+
+    function g2Render() {
+      if (!document.getElementById('viewG2')) return;
+      const e = g2Estado || g2EstadoVazio();
+      const cores = g2MapaCores();
+      const termo = (document.getElementById('g2Busca')?.value || '').trim().toUpperCase();
+
+      // números gerais
+      let total = 0, vazias = 0, peso = 0;
+      const itens = new Map();
+      for (let n = 1; n <= G2.totalBaias; n++) {
+        const bags = e.baias[n].bags;
+        total += bags.length;
+        if (!bags.length) vazias++;
+        for (const b of bags) {
+          peso += g2Num(b.peso);
+          const c = g2Cod(b.item);
+          const it = itens.get(c) || { codigo: c, desc: b.desc || '', bags: 0, baias: new Set(), peso: 0 };
+          it.bags++; it.baias.add(n); it.peso += g2Num(b.peso);
+          itens.set(c, it);
+        }
+      }
+      const capacidade = G2.totalBaias * G2.capacidade;
+      const pct = Math.round(total / capacidade * 100);
+      document.getElementById('g2Kpis').innerHTML = `
+        <div class="g2-kpi"><span>Ocupação</span><b>${pct}%</b><small>${total} de ${capacidade} bags</small>
+          <div class="g2-ocup"><i style="width:${pct}%"></i></div></div>
+        <div class="g2-kpi"><span>Baias vazias</span><b>${vazias}</b><small>de ${G2.totalBaias} baias</small></div>
+        <div class="g2-kpi"><span>Materiais</span><b>${itens.size}</b><small>itens diferentes</small></div>
+        <div class="g2-kpi"><span>Peso</span><b>${g2FmtKg(peso)}</b><small>soma das etiquetas</small></div>`;
+
+      // status
+      const statusEl = document.getElementById('g2Status');
+      if (!statusEl.classList.contains('erro') || g2Origem === 'github') {
+        statusEl.classList.remove('erro');
+        if (g2Origem === 'novo') statusEl.textContent = 'Mapa ainda não existe no GitHub: é criado no primeiro bag posicionado.';
+        else if (e.atualizadoEm) statusEl.textContent = `${g2Origem === 'cache' ? 'Versão salva no aparelho · ' : ''}Última alteração ${g2FmtData(e.atualizadoEm)} por ${e.atualizadoPor || '—'}`;
+      }
+
+      // busca
+      const achados = [];
+      if (termo) for (let n = 1; n <= G2.totalBaias; n++) for (const b of e.baias[n].bags) if (g2BagBateBusca(b, termo)) achados.push(n);
+      const baiasAchadas = [...new Set(achados)];
+      document.getElementById('g2BuscaRes').textContent = termo
+        ? (achados.length ? `${achados.length} bag${achados.length > 1 ? 's' : ''} na${baiasAchadas.length > 1 ? 's' : ''} baia${baiasAchadas.length > 1 ? 's' : ''} ${baiasAchadas.join(', ')}` : 'Nada encontrado no G2.')
+        : '';
+
+      // mapa
+      const sugerida = document.getElementById('g2PosModal')?.classList.contains('show') ? g2Pendente?.baia : null;
+      const tile = n => {
+        const baia = e.baias[n];
+        const res = g2ResumoBaia(baia);
+        const slots = g2Slots(baia);
+        const filtrando = !!(termo || g2Filtro);
+        const bate = termo ? baia.bags.some(b => g2BagBateBusca(b, termo))
+                           : g2Filtro ? baia.bags.some(b => g2Cod(b.item) === g2Filtro) : false;
+        const classes = ['g2-baia'];
+        if (!res.qtd) classes.push('vazia');
+        if (res.qtd >= G2.capacidade) classes.push('cheia');
+        if (filtrando) classes.push(bate ? 'destaque' : 'apagada');
+        if (sugerida === n) classes.push('sugerida');
+        if (g2Piscar === n) classes.push('piscar');
+        const cor = res.principal ? g2Cor(cores, res.principal.codigo) : 'transparent';
+        const desc = !res.qtd ? 'Vazia'
+          : (res.principal.desc || res.principal.codigo) + (res.itens.length > 1 ? ` +${res.itens.length - 1}` : '');
+        let mini = '';
+        for (let nivel = G2.niveis; nivel >= 1; nivel--) {
+          for (let pilha = 1; pilha <= G2.pilhas; pilha++) {
+            const b = slots[g2Indice(pilha, nivel)];
+            mini += b ? `<i style="background:${g2Cor(cores, b.item)}"></i>` : '<i></i>';
+          }
+        }
+        return `<button type="button" class="${classes.join(' ')}" style="--cor:${cor}" onclick="g2AbrirBaia(${n})"
+                  title="Baia ${n}: ${res.qtd}/${G2.capacidade}">
+          <div class="g2-baia-top"><span class="g2-num">${n}</span><span class="g2-desc">${g2Esc(desc)}</span>
+            <span class="g2-qtd">${res.qtd}/${G2.capacidade}</span></div>
+          <div class="g2-mini">${mini}</div></button>`;
+      };
+      document.getElementById('g2Mapa').innerHTML = `
+        <div><div class="g2-lado">Baias 13 – 24</div><div class="g2-col">${G2.ladoEsquerdo.map(tile).join('')}</div></div>
+        <div class="g2-corredor"><span>Corredor</span></div>
+        <div><div class="g2-lado">Baias 12 – 1</div><div class="g2-col">${G2.ladoDireito.map(tile).join('')}</div></div>`;
+
+      // legenda (toque destaca as baias do item)
+      const lista = [...itens.values()].sort((a, b) => b.bags - a.bags);
+      document.getElementById('g2Legenda').innerHTML = lista.map(it => `
+        <button type="button" class="g2-chip${g2Filtro === it.codigo ? ' ativo' : ''}" style="--cor:${g2Cor(cores, it.codigo)}"
+                onclick="g2AlternarFiltro('${g2Esc(it.codigo)}')" title="${g2Esc(it.codigo)} — ${g2Esc(it.desc)}">
+          <i></i><span>${g2Esc(it.desc || it.codigo)}</span><small>${it.bags} · ${it.baias.size} baia${it.baias.size > 1 ? 's' : ''}</small>
+        </button>`).join('');
+
+      // histórico
+      const hist = (e.historico || []).slice(0, 10);
+      document.getElementById('g2Historico').innerHTML = hist.length ? hist.map(m => {
+        const rotulo = m.tipo === 'entrada' ? 'Entrada' : m.tipo === 'saida' ? 'Saída' : 'Movido';
+        const onde = m.tipo === 'mover' ? `Baia ${m.deBaia} → ${m.baia}` : `Baia ${m.baia}`;
+        return `<div class="g2-mov"><span class="g2-tag ${g2Esc(m.tipo)}">${rotulo}</span>
+          <div><b>${g2Esc(m.desc || m.item || '')}</b> <span style="color:var(--muted)">UC ${g2Esc(g2UcCurta(m.uc))}</span>
+          <small>${onde} · ${g2PosTexto(m.pilha, m.nivel)} · ${g2FmtData(m.em)} · ${g2Esc(m.por || '')}</small></div></div>`;
+      }).join('') : '<div class="g2-vazio">Nenhuma movimentação ainda.</div>';
+    }
+
+    function g2AlternarFiltro(codigo) {
+      g2Filtro = g2Filtro === codigo ? null : codigo;
+      g2Render();
+    }
+
+    // ── grade 2 × 12 (pop-ups) ──────────────────────────────────────────────────
+    // modo 'ver': bags clicáveis (g2BaiaSelecionar); modo 'escolher': posições livres
+    // válidas clicáveis (g2PosEscolherPos), com o alvo destacado.
+    function g2GradeHtml(baia, cores, modo, opcoes = {}) {
+      const ignorar = opcoes.ignorarUc || null;
+      const slots = g2Slots(baia, ignorar);
+      let html = '<div></div>';
+      for (let pilha = 1; pilha <= G2.pilhas; pilha++) html += `<div class="colnum">${pilha}</div>`;
+      for (let nivel = G2.niveis; nivel >= 1; nivel--) {
+        html += `<div class="rot">${nivel === 2 ? 'Cima' : 'Baixo'}</div>`;
+        for (let pilha = 1; pilha <= G2.pilhas; pilha++) {
+          const b = slots[g2Indice(pilha, nivel)];
+          const cls = ['g2-cel'];
+          let attrs = '';
+          if (b) {
+            cls.push('ocupada');
+            attrs = `style="--cor:${g2Cor(cores, b.item)}" title="${g2Esc(`${b.desc || b.item} · UC ${b.uc} · lote ${b.lote || '—'}`)}"`;
+            if (modo === 'ver') { cls.push('clicavel'); attrs += ` onclick="g2BaiaSelecionar('${g2Esc(b.uc)}')"`; if (opcoes.selUc === b.uc) cls.push('sel'); }
+          } else {
+            cls.push('livre');
+            const valida = g2PosicaoValida(baia, pilha, nivel, ignorar);
+            if (modo === 'escolher' && valida) { cls.push('clicavel'); attrs = `onclick="g2PosEscolherPos(${pilha},${nivel})" title="${g2PosTexto(pilha, nivel)}"`; }
+            else if (modo === 'escolher') cls.push('bloqueada');
+            if (opcoes.alvo && opcoes.alvo.pilha === pilha && opcoes.alvo.nivel === nivel) cls.push('alvo');
+          }
+          if (opcoes.proprioUc && opcoes.origem && opcoes.origem.pilha === pilha && opcoes.origem.nivel === nivel) cls.push('proprio');
+          html += `<button type="button" class="${cls.join(' ')}" ${attrs}></button>`;
+        }
+      }
+      return html;
+    }
+
+    // ── posicionar / mover ──────────────────────────────────────────────────────
+    function g2OpcoesItens(selecionado) {
+      const vistos = new Map();
+      for (const setor of Object.keys(listaItens)) {
+        if (setor.startsWith('_')) continue;
+        for (const tipo of Object.keys(listaItens[setor] || {})) {
+          for (const it of listaItens[setor][tipo] || []) {
+            const c = g2Cod(it);
+            if (c && !vistos.has(c)) vistos.set(c, it);
+          }
+        }
+      }
+      if (selecionado && !vistos.has(g2Cod(selecionado))) vistos.set(g2Cod(selecionado), selecionado);
+      const ordenados = [...vistos.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      return '<option value="">— Escolha o item —</option>' + ordenados.map(it =>
+        `<option value="${g2Esc(it)}"${selecionado && g2Cod(it) === g2Cod(selecionado) ? ' selected' : ''}>${g2Esc(it)}</option>`).join('');
+    }
+
+    async function g2IniciarPosicionar() {
+      if (!g2Estado) await g2Carregar(true);
+      try {
+        const r = await capturarELerEtiqueta((mostrar, msg) => setLoad(mostrar, msg));
+        if (!r) return;
+        if (!r.uc && !r.dados) toast('Não consegui ler a etiqueta. Confira/complete os dados.', 'info', 5000);
+        const d = r.dados || {};
+        g2PosAbrir({ uc: r.uc || '', item: d.item || '', lote: d.lote || '', peso: d.peso || '', causa: d.causaDesvio || '' }, 'entrada');
+      } catch (err) {
+        setLoad(false);
+        if (erroDeCancelamento(err)) return;
+        console.error('[G2] leitura da etiqueta', err);
+        toast(`Erro na leitura: ${err?.message ?? ''}`, 'error', 5000);
+      }
+    }
+
+    // dados: {uc, item ("CÓDIGO - DESCRIÇÃO" ou código), lote, peso, causa}
+    function g2PosAbrir(dados, modo = 'entrada') {
+      if (!g2Estado) g2Estado = g2EstadoVazio();
+      let item = dados.item || '';
+      if (item && !item.includes(' - ') && dados.desc) item = `${item} - ${dados.desc}`;
+      document.getElementById('g2PosUc').value = dados.uc || '';
+      document.getElementById('g2PosLote').value = dados.lote || '';
+      document.getElementById('g2PosPeso').value = dados.peso || '';
+      document.getElementById('g2PosItem').innerHTML = g2OpcoesItens(item);
+      document.getElementById('g2PosResp').value = localStorage.getItem(G2.respKey) || gv('nome') || '';
+      g2Pendente = { modo, causa: dados.causa || '', baia: null, pilha: null, nivel: null, manual: false, motivo: '' };
+      document.getElementById('g2PosModal').classList.add('show');
+      g2PosSugerir();
+    }
+
+    function g2PosUcAtual() { return document.getElementById('g2PosUc').value.replace(/\s/g, ''); }
+
+    // UC já no G2 = mover (o bag sai de onde está).
+    function g2PosOrigem() {
+      const uc = g2PosUcAtual();
+      return uc && g2Estado ? g2AcharBag(g2Estado, uc) : null;
+    }
+
+    function g2PosSugerir() {
+      if (!g2Pendente) return;
+      const origem = g2PosOrigem();
+      const ignorar = origem ? origem.bag.uc : null;
+      const codigo = g2Cod(document.getElementById('g2PosItem').value);
+      const s = g2SugerirBaia(g2Estado, codigo, ignorar);
+      g2Pendente.manual = false;
+      if (s) {
+        g2Pendente.baia = s.baia;
+        g2Pendente.motivo = s.motivo;
+        const pos = g2ProximaPosicao(g2Estado.baias[s.baia], ignorar);
+        g2Pendente.pilha = pos.pilha;
+        g2Pendente.nivel = pos.nivel;
+      } else {
+        g2Pendente.baia = null;
+        g2Pendente.motivo = 'Galpão lotado: nenhuma baia com espaço.';
+      }
+      g2PosRender();
+    }
+
+    function g2PosUcMudou() { if (!g2Pendente?.manual) g2PosSugerir(); else g2PosRender(); }
+    function g2PosItemMudou() {
+      // trocar o item sempre recalcula a sugestão (a regra é por item)
+      g2PosSugerir();
+    }
+
+    function g2PosEscolherBaia(valor) {
+      const n = parseInt(valor, 10);
+      if (!g2Pendente || !n) return;
+      const origem = g2PosOrigem();
+      const pos = g2ProximaPosicao(g2Estado.baias[n], origem ? origem.bag.uc : null);
+      g2Pendente.baia = n;
+      g2Pendente.manual = true;
+      g2Pendente.motivo = pos ? 'Escolhida manualmente.' : 'Esta baia está cheia.';
+      g2Pendente.pilha = pos ? pos.pilha : null;
+      g2Pendente.nivel = pos ? pos.nivel : null;
+      g2PosRender();
+    }
+
+    function g2PosEscolherPos(pilha, nivel) {
+      if (!g2Pendente) return;
+      g2Pendente.pilha = pilha;
+      g2Pendente.nivel = nivel;
+      g2Pendente.manual = true;
+      if (!/manual/i.test(g2Pendente.motivo)) g2Pendente.motivo = 'Posição escolhida manualmente.';
+      g2PosRender();
+    }
+
+    function g2PosRender() {
+      const e = g2Estado;
+      const cores = g2MapaCores();
+      const origem = g2PosOrigem();
+      const ignorar = origem ? origem.bag.uc : null;
+      const movendo = !!origem;
+      document.getElementById('g2PosTitulo').textContent = movendo ? 'Mover bag no G2' : 'Posicionar bag no G2';
+
+      const avisos = [];
+      if (movendo) avisos.push(`Este bag já está na <b>baia ${origem.baia}</b> (${g2PosTexto(origem.bag.pilha, origem.bag.nivel)}). Confirmar vai <b>movê-lo</b>.`);
+      if (g2Pendente.causa) avisos.push(`Causa do desvio na etiqueta: <b>${g2Esc(g2Pendente.causa)}</b>`);
+      document.getElementById('g2PosAviso').innerHTML = avisos.map(a => `<div class="g2-aviso">${a}</div>`).join('');
+
+      const n = g2Pendente.baia;
+      const temPos = n && g2Pendente.pilha;
+      document.getElementById('g2PosDestino').classList.toggle('sem', !temPos);
+      document.getElementById('g2PosBaiaTxt').textContent = n ? `Baia ${n}` : '—';
+      document.getElementById('g2PosPosTxt').textContent = temPos ? g2PosTexto(g2Pendente.pilha, g2Pendente.nivel) : 'Sem posição livre';
+      document.getElementById('g2PosMotivo').textContent = g2Pendente.motivo || '';
+
+      // lista de baias (com ocupação e item principal)
+      let opts = '<option value="">— Escolher outra baia —</option>';
+      for (let b = 1; b <= G2.totalBaias; b++) {
+        const res = g2ResumoBaia(e.baias[b], ignorar);
+        const cheia = !g2ProximaPosicao(e.baias[b], ignorar);
+        const desc = res.principal ? (res.principal.desc || res.principal.codigo) + (res.itens.length > 1 ? ` +${res.itens.length - 1}` : '') : 'vazia';
+        opts += `<option value="${b}"${b === n ? ' selected' : ''}${cheia && b !== n ? ' disabled' : ''}>Baia ${b} — ${res.qtd}/${G2.capacidade} · ${g2Esc(desc)}${cheia ? ' (cheia)' : ''}</option>`;
+      }
+      document.getElementById('g2PosBaiaSel').innerHTML = opts;
+
+      document.getElementById('g2PosGrade').innerHTML = n
+        ? g2GradeHtml(e.baias[n], cores, 'escolher', { ignorarUc: ignorar, alvo: temPos ? { pilha: g2Pendente.pilha, nivel: g2Pendente.nivel } : null,
+                                                       proprioUc: origem && origem.baia === n ? ignorar : null, origem: origem && origem.baia === n ? origem.bag : null })
+        : '';
+      document.getElementById('g2PosBtn').textContent = movendo ? 'Confirmar mudança' : 'Confirmar posição';
+      g2Render(); // baia sugerida pulsando no mapa atrás
+    }
+
+    function g2FecharPos() {
+      document.getElementById('g2PosModal').classList.remove('show');
+      g2Pendente = null;
+      g2Render();
+    }
+
+    async function g2PosConfirmar() {
+      if (!g2Pendente) return;
+      const uc = g2PosUcAtual();
+      const itemSel = document.getElementById('g2PosItem').value;
+      if (!uc) { toast('Informe a UC do bag.', 'error'); document.getElementById('g2PosUc').focus(); return; }
+      if (!itemSel) { toast('Escolha o item do bag.', 'error'); return; }
+      if (!g2Pendente.baia || !g2Pendente.pilha) { toast('Escolha uma baia com espaço.', 'error'); return; }
+      const resp = document.getElementById('g2PosResp').value.trim();
+      if (resp) localStorage.setItem(G2.respKey, resp);
+      const dados = {
+        uc, item: g2Cod(itemSel), desc: g2DescDe(itemSel),
+        lote: document.getElementById('g2PosLote').value.trim(),
+        peso: document.getElementById('g2PosPeso').value.trim(),
+        causa: g2Pendente.causa
+      };
+      const { baia, pilha, nivel } = g2Pendente;
+      const por = g2Responsavel();
+      try {
+        const r = await g2Salvar(estado => g2OpColocar(estado, dados, baia, pilha, nivel, por));
+        if (!r) return;
+        document.getElementById('g2PosModal').classList.remove('show');
+        g2Pendente = null;
+        g2Piscar = r.baia;
+        g2Render();
+        setTimeout(() => { if (g2Piscar === r.baia) { g2Piscar = null; } }, 3500);
+        const onde = `Baia ${r.baia} · ${g2PosTexto(r.pilha, r.nivel)}`;
+        toast(r.origem ? `Bag movido: ${onde}` : `Bag posicionado: ${onde}${r.ajustada ? ' (posição ajustada)' : ''}`, 'success', 5000);
+      } catch (err) {
+        console.error('[G2] gravar posição', err);
+        toast(err.message || 'Falha ao gravar no GitHub.', 'error', 6000);
+        await g2Carregar(true);
+        if (g2Pendente) g2PosRender();
+      }
+    }
+
+    // ── baia por dentro ─────────────────────────────────────────────────────────
+    function g2AbrirBaia(n) {
+      g2BaiaAberta = n;
+      g2BagSelecionado = null;
+      g2BaiaRender();
+      document.getElementById('g2BaiaModal').classList.add('show');
+    }
+
+    function g2FecharBaia() {
+      document.getElementById('g2BaiaModal').classList.remove('show');
+      g2BaiaAberta = null;
+      g2BagSelecionado = null;
+    }
+
+    function g2BaiaSelecionar(uc) {
+      g2BagSelecionado = g2BagSelecionado === uc ? null : uc;
+      g2BaiaRender();
+    }
+
+    function g2BaiaRender() {
+      const n = g2BaiaAberta;
+      if (!n || !g2Estado) return;
+      const baia = g2Estado.baias[n];
+      const cores = g2MapaCores();
+      const res = g2ResumoBaia(baia);
+      document.getElementById('g2BaiaTitulo').textContent = `Baia ${n}`;
+      document.getElementById('g2BaiaSub').textContent =
+        `${res.qtd} de ${G2.capacidade} bags · ${g2FmtKg(res.peso)} · lado ${G2.ladoEsquerdo.includes(n) ? 'esquerdo' : 'direito'} do corredor`;
+      document.getElementById('g2BaiaGrade').innerHTML = g2GradeHtml(baia, cores, 'ver', { selUc: g2BagSelecionado });
+
+      const bag = g2BagSelecionado ? baia.bags.find(b => b.uc === g2BagSelecionado) : null;
+      document.getElementById('g2BaiaBag').innerHTML = bag ? `
+        <div class="g2-info">
+          <div class="linha"><span>Item</span><b>${g2Esc(bag.item)} — ${g2Esc(bag.desc)}</b></div>
+          <div class="linha"><span>UC</span><b>${g2Esc(bag.uc)}</b></div>
+          <div class="linha"><span>Lote</span><b>${g2Esc(bag.lote || '—')}</b></div>
+          <div class="linha"><span>Peso</span><b>${g2Esc(bag.peso || '—')}</b></div>
+          ${bag.causa ? `<div class="linha"><span>Causa do desvio</span><b>${g2Esc(bag.causa)}</b></div>` : ''}
+          <div class="linha"><span>Posição</span><b>${g2PosTexto(bag.pilha, bag.nivel)}</b></div>
+          <div class="linha"><span>Entrou</span><b>${g2FmtData(bag.em)} · ${g2Esc(bag.por || '')}</b></div>
+          ${bag.movidoEm ? `<div class="linha"><span>Movido</span><b>${g2FmtData(bag.movidoEm)} · ${g2Esc(bag.movidoPor || '')}</b></div>` : ''}
+          <div style="display:flex;gap:10px;margin-top:12px;">
+            <button type="button" class="g2-btn2" onclick="g2MoverBag('${g2Esc(bag.uc)}')">Mover</button>
+            <button type="button" class="g2-btn2 perigo" id="g2BtnRetirarBaia" onclick="g2RetirarDaBaia('${g2Esc(bag.uc)}', this)">Retirar</button>
+          </div>
+        </div>`
+        : (res.qtd ? '<div style="color:var(--faint);font-size:12px;margin-top:10px;">Toque num bag para ver os detalhes.</div>' : '<div class="g2-vazio">Baia vazia.</div>');
+
+      document.getElementById('g2BaiaItens').innerHTML = res.itens.length ? res.itens.map(it => `
+        <div class="g2-mov"><span class="g2-cor" style="--cor:${g2Cor(cores, it.codigo)}"></span>
+          <div><b>${g2Esc(it.desc || it.codigo)}</b><small>${g2Esc(it.codigo)} · ${it.qtd} bag${it.qtd > 1 ? 's' : ''} · ${g2FmtKg(it.peso)}</small></div></div>`).join('')
+        : '<div class="g2-vazio">Nenhum material.</div>';
+    }
+
+    function g2MoverBag(uc) {
+      const achado = g2AcharBag(g2Estado, uc);
+      if (!achado) return;
+      g2FecharBaia();
+      const b = achado.bag;
+      g2PosAbrir({ uc: b.uc, item: `${b.item} - ${b.desc}`, lote: b.lote, peso: b.peso, causa: b.causa }, 'mover');
+    }
+
+    async function g2RetirarDaBaia(uc, botao) {
+      if (!botao.classList.contains('confirmar')) {
+        botao.classList.add('confirmar');
+        botao.textContent = 'Toque de novo para retirar';
+        setTimeout(() => { if (botao.isConnected) { botao.classList.remove('confirmar'); botao.textContent = 'Retirar'; } }, 4000);
+        return;
+      }
+      await g2Retirar(uc);
+      g2BagSelecionado = null;
+      if (g2BaiaAberta) g2BaiaRender();
+    }
+
+    async function g2Retirar(uc) {
+      const por = g2Responsavel();
+      try {
+        const r = await g2Salvar(estado => g2OpRetirar(estado, uc, por), 'Retirando do mapa…');
+        if (!r) return false;
+        g2Render();
+        toast(`Bag retirado da baia ${r.baia}${r.desceram.length ? ' (o bag de cima desceu para o chão)' : ''}.`, 'success', 5000);
+        return true;
+      } catch (err) {
+        console.error('[G2] retirar', err);
+        toast(err.message || 'Falha ao gravar no GitHub.', 'error', 6000);
+        await g2Carregar(true);
+        return false;
+      }
+    }
+
+    // ── retirar (bipando) ───────────────────────────────────────────────────────
+    async function g2AbrirRetirar() {
+      document.getElementById('g2RetUc').value = '';
+      g2RetBuscar();
+      document.getElementById('g2RetModal').classList.add('show');
+      if (!g2Estado || g2Origem !== 'github') g2Carregar(true).then(g2RetBuscar);
+    }
+
+    function g2FecharRet() {
+      document.getElementById('g2RetModal').classList.remove('show');
+      g2RetUcAchada = null;
+    }
+
+    function g2RetBuscar() {
+      const uc = document.getElementById('g2RetUc').value.replace(/\s/g, '');
+      const info = document.getElementById('g2RetInfo');
+      const btn = document.getElementById('g2RetBtn');
+      g2RetUcAchada = null;
+      btn.disabled = true;
+      if (!uc) { info.innerHTML = ''; return; }
+      const achado = g2Estado ? g2AcharBag(g2Estado, uc) : null;
+      if (!achado) {
+        info.innerHTML = '<div class="g2-aviso">Esta UC não está no mapa do G2.</div>';
+        return;
+      }
+      const b = achado.bag;
+      g2RetUcAchada = b.uc;
+      btn.disabled = false;
+      info.innerHTML = `<div class="g2-info">
+        <div class="linha"><span>Onde está</span><b>Baia ${achado.baia} · ${g2PosTexto(b.pilha, b.nivel)}</b></div>
+        <div class="linha"><span>Item</span><b>${g2Esc(b.item)} — ${g2Esc(b.desc)}</b></div>
+        <div class="linha"><span>Lote</span><b>${g2Esc(b.lote || '—')}</b></div>
+        <div class="linha"><span>Peso</span><b>${g2Esc(b.peso || '—')}</b></div>
+        <div class="linha"><span>Entrou</span><b>${g2FmtData(b.em)} · ${g2Esc(b.por || '')}</b></div></div>`;
+    }
+
+    async function g2RetLer() {
+      try {
+        const r = await capturarELerEtiqueta((mostrar, msg) => setLoad(mostrar, msg));
+        if (!r) return;
+        let uc = r.uc;
+        // Sem QR: tenta achar pelo lote lido (se só um bag no G2 tiver esse lote)
+        if (!uc && r.dados?.lote && g2Estado) {
+          const doLote = [];
+          for (let n = 1; n <= G2.totalBaias; n++) for (const b of g2Estado.baias[n].bags) if (b.lote && b.lote === r.dados.lote) doLote.push(b);
+          if (doLote.length === 1) uc = doLote[0].uc;
+        }
+        if (!uc) { toast('Não consegui ler a UC. Digite a UC da etiqueta.', 'info', 5000); return; }
+        document.getElementById('g2RetUc').value = uc;
+        g2RetBuscar();
+      } catch (err) {
+        setLoad(false);
+        if (erroDeCancelamento(err)) return;
+        toast(`Erro na leitura: ${err?.message ?? ''}`, 'error', 5000);
+      }
+    }
+
+    async function g2RetConfirmar() {
+      if (!g2RetUcAchada) return;
+      const ok = await g2Retirar(g2RetUcAchada);
+      if (ok) g2FecharRet();
+      else g2RetBuscar();
+    }
+
+    // volta ao app com o G2 aberto: busca a versão mais nova
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && document.getElementById('viewG2')?.style.display !== 'none') g2Carregar(false);
+    });
 
     // ─── Fila local de envio (persiste mesmo fechando o app) ──────────────────────
     const FILA_KEY = 'valgroup_mg10_fila_envio';
