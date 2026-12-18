@@ -10,4 +10,3 @@ id = "6a49cf05281742ac921b1c508ba50db8"
 # Segredos (NUNCA aqui; use `wrangler secret put`):
 #   GH_TOKEN       token fine-grained do repo de dados (Contents: leitura e escrita)
 #   SESSION_SECRET texto aleatório longo, assina as sessões
-#   VISION_KEY     chave do Google Cloud Vision (restrita à API Vision)

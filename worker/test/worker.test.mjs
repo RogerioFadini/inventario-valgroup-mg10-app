@@ -3,7 +3,7 @@ import { webcrypto } from 'node:crypto';
 let ok = 0, falhou = 0;
 const t = (nome, cond) => { if (cond) ok++; else { falhou++; console.log('FALHOU:', nome); } };
 
-const env = { SESSION_SECRET: 'segredo-de-teste-longo-1234567890', GH_TOKEN: 'ghp_fake', VISION_KEY: 'vk', RL: (() => { const m = new Map(); return { get: async k => m.get(k) ?? null, put: async (k, v) => m.set(k, v), delete: async k => m.delete(k) }; })() };
+const env = { SESSION_SECRET: 'segredo-de-teste-longo-1234567890', GH_TOKEN: 'ghp_fake', RL: (() => { const m = new Map(); return { get: async k => m.get(k) ?? null, put: async (k, v) => m.set(k, v), delete: async k => m.delete(k) }; })() };
 const b64 = b => Buffer.from(b).toString('base64');
 async function hashDe(senha, sal, it = 300000) {
   const k = await webcrypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveBits']);
@@ -53,7 +53,6 @@ const tokPend = j.token;
 
 // ── pendente só pode criar senha ──
 r = await req('GET', '/gh/repos/RogerioFadini/Inventario_valgroup_MG10/contents/galpoes/G2.json', null, tokPend); t('pendente sem acesso a dados', r.status === 403);
-r = await req('POST', '/vision', { x: 1 }, tokPend); t('pendente sem vision', r.status === 401);
 const novoSal = b64(webcrypto.getRandomValues(new Uint8Array(16)));
 r = await req('POST', '/auth/senha', { novo: { sal: 'curto', hash: 'x', iteracoes: 5 } }, tokPend); t('senha nova inválida = 400', r.status === 400);
 const novoHash = await hashDe('MinhaSe55', novoSal);
@@ -91,9 +90,6 @@ const ult = chamadas[chamadas.length - 1]; t('branch forçado e committer removi
 // ── batch / vision ──
 r = await req('POST', '/gh/batch', { paths: ['lancamentos/a.json'] }, tokOp); j = await r.json(); t('batch ok', r.status === 200 && j['lancamentos/a.json'] === '{"a":1}');
 t('batch recusa usuarios', (await req('POST', '/gh/batch', { paths: ['usuarios/usuarios.json'] }, tokOp)).status === 400);
-t('vision ok', (await req('POST', '/vision', { requests: [] }, tokOp)).status === 200);
-const kv = env.VISION_KEY; delete env.VISION_KEY; t('sem chave do Vision = 503', (await req('POST', '/vision', { requests: [] }, tokOp)).status === 503); env.VISION_KEY = kv;
-t('vision usa a chave do Worker', chamadas[chamadas.length - 1].url.includes('key=vk'));
 
 // ── revogação ──
 const u2 = JSON.parse(arquivos['usuarios/usuarios.json']); u2.usuarios.find(u => u.matricula === '2000').ativo = false; arquivos['usuarios/usuarios.json'] = JSON.stringify(u2);

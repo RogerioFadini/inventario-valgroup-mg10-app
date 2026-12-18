@@ -1,5 +1,5 @@
 // Intermediário do app "Gestão de estoques MG10".
-// O token do GitHub e a chave do Vision ficam SÓ aqui (secrets). O app manda
+// O token do GitHub fica SÓ aqui (secret). O app manda
 // matrícula + hash da senha; o Worker confere contra usuarios/usuarios.json e
 // devolve uma sessão assinada. Todo acesso aos dados passa por aqui, com
 // permissão por perfil e por pasta.
@@ -213,18 +213,7 @@ export async function tratar(req, env) {
       return json(req, { token: await criarToken(env, gravado), usuario: { matricula: gravado.matricula, nome: gravado.nome, perfil: gravado.perfil, trocarSenha: false } });
     }
 
-    // 5) OCR (Google Vision) — a chave nunca sai daqui
-    if (rota === '/vision' && req.method === 'POST') {
-      const v = await sessaoValida(env, req);
-      if (v.erro || v.sessao.pend) return json(req, { erro: 'sessao' }, 401);
-      if (!env.VISION_KEY) return json(req, { erro: 'vision-indisponivel' }, 503);
-      const corpo = await req.text();
-      if (corpo.length > 8_000_000) return json(req, { erro: 'grande' }, 413);
-      const r = await fetch(`https://vision.googleapis.com/v1/images:annotate?key=${env.VISION_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corpo });
-      return new Response(r.body, { status: r.status, headers: { ...cors(req), 'Content-Type': 'application/json' } });
-    }
-
-    // 6) vários lançamentos de uma vez (substitui o GraphQL aberto do app)
+    // 5) vários lançamentos de uma vez (substitui o GraphQL aberto do app)
     if (rota === '/gh/batch' && req.method === 'POST') {
       const v = await sessaoValida(env, req);
       if (v.erro || v.sessao.pend) return json(req, { erro: 'sessao' }, 401);
@@ -240,7 +229,7 @@ export async function tratar(req, env) {
       return json(req, out);
     }
 
-    // 7) API de arquivos do repositório de dados
+    // 6) API de arquivos do repositório de dados
     const m = rota.match(/^\/gh\/repos\/([^/]+)\/([^/]+)\/contents\/(.+)$/);
     if (m) {
       const v = await sessaoValida(env, req);
