@@ -13,7 +13,7 @@
   <!-- Incremente esse número a cada deploy relevante — usado pra detectar
        automaticamente quando uma versão mais nova foi publicada (ver
        verificarAtualizacaoDisponivel em DOMContentLoaded). -->
-  <meta name="app-version" content="35">
+  <meta name="app-version" content="36">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0e1d3b">
   <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
@@ -4146,6 +4146,12 @@
       try { return JSON.parse(localStorage.getItem(AUTH.sessaoKey) || 'null'); } catch (e) { return null; }
     }
     function authEhAdmin() { return sessaoAtual()?.perfil === 'admin'; }
+    // Matrícula 9999 = conta de demonstração da revisão da Play Store: o
+    // intermediário só deixa ela ver dados fictícios (pasta demo/).
+    function authRotuloPerfil(u) {
+      if (u?.perfil === 'demo' || u?.matricula === '9999') return 'Demonstração (só dados fictícios)';
+      return u?.perfil === 'admin' ? 'Administrador' : 'Operador';
+    }
     // "Nome (1234)" — quem fez a ação (G2, Excel, …)
     function usuarioLogadoTexto() {
       const s = sessaoAtual();
@@ -4403,7 +4409,7 @@
       if (!s) return;
       document.getElementById('contaIni').textContent = authIniciais(s.nome);
       document.getElementById('contaNome').textContent = s.nome;
-      document.getElementById('contaSub').textContent = `Matrícula ${s.matricula} · ${s.perfil === 'admin' ? 'Administrador' : 'Operador'}`;
+      document.getElementById('contaSub').textContent = `Matrícula ${s.matricula} · ${authRotuloPerfil(s)}`;
       document.getElementById('contaTrocar').style.display = 'none';
       document.getElementById('contaModal').classList.add('show');
     }
@@ -4457,7 +4463,7 @@
         <div class="usr-item${u.ativo === false ? ' inativo' : ''}">
           <div class="usr-ini">${g2Esc(authIniciais(u.nome))}</div>
           <div class="usr-txt"><b>${g2Esc(u.nome)}${u.matricula === eu ? ' <small>(você)</small>' : ''}</b>
-            <small>Matrícula ${g2Esc(u.matricula)} · ${u.perfil === 'admin' ? 'Administrador' : 'Operador'}${u.ativo === false ? ' · desativado' : ''}${u.trocarSenha ? ' · com senha genérica (ainda não criou a dele)' : ''}</small></div>
+            <small>Matrícula ${g2Esc(u.matricula)} · ${authRotuloPerfil(u)}${u.ativo === false ? ' · desativado' : ''}${u.trocarSenha ? ' · com senha genérica (ainda não criou a dele)' : ''}</small></div>
           <div class="usr-acoes">
             <button type="button" class="g2-btn2 pequeno" onclick="usrRedefinir('${u.matricula}')" title="Voltar para a senha genérica">Resetar senha</button>
             ${u.matricula !== eu ? `

@@ -39,7 +39,7 @@ async function hmac(env, texto) {
 // ── sessão assinada ───────────────────────────────────────────────────────────
 export async function criarToken(env, u, { pend = false } = {}) {
   const exp = Math.floor(Date.now() / 1000) + (pend ? CFG.pendMin * 60 : CFG.sessaoDias * 86400);
-  const p = { m: u.matricula, p: u.perfil, n: u.nome, sv: u.senhaAlteradaEm || '', pend, exp };
+  const p = { m: u.matricula, p: perfilDe(u), n: u.nome, sv: u.senhaAlteradaEm || '', pend, exp };
   const corpo = b64url(enc.encode(JSON.stringify(p)));
   return corpo + '.' + b64url(await hmac(env, corpo));
 }
@@ -92,6 +92,41 @@ function cors(req) {
 }
 const json = (req, obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...cors(req), 'Content-Type': 'application/json' } });
 
+// ── conta de demonstração (revisão da Play Store) ────────────────────────────
+// Perfil "demo" (e a matrícula 9999, sempre) só enxerga a pasta demo/ do
+// repositório de dados, com dados fictícios. O app pede os caminhos normais
+// (lancamentos/…, galpoes/…, itens.json, logs/…) e o Worker troca por demo/…;
+// nas respostas tira o "demo/" e os links do GitHub. Nada fora de demo/ é
+// alcançável por essa sessão.
+export const DEMO = { perfil: 'demo', matricula: '9999', pasta: 'demo/' };
+export const perfilDe = u => u.matricula === DEMO.matricula ? DEMO.perfil : u.perfil;
+export const ehDemo = sessao => sessao?.p === DEMO.perfil;
+export const caminhoReal = (sessao, caminho) => ehDemo(sessao) ? DEMO.pasta + caminho : caminho;
+export function limparDemo(obj) {
+  if (Array.isArray(obj)) return obj.map(limparDemo);
+  if (!obj || typeof obj !== 'object') return obj;
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (['url', 'html_url', 'git_url', 'download_url', '_links'].includes(k)) continue;
+    out[k] = k === 'path' && typeof v === 'string' && v.startsWith(DEMO.pasta) ? v.slice(DEMO.pasta.length) : limparDemo(v);
+  }
+  return out;
+}
+// Lista de itens fictícia, usada enquanto demo/itens.json não existir.
+export const ITENS_DEMO = {
+  Resinas: {
+    Acabado: ['DM0001 - RESINA DEMONSTRACAO VERDE', 'DM0002 - RESINA DEMONSTRACAO CRISTAL'],
+    Semiacabado: ['DM0101 - AMORFO DEMONSTRACAO VERDE', 'DM0102 - AMORFO DEMONSTRACAO CRISTAL'],
+    Subproduto: ['DM0201 - SUBPRODUTO DEMONSTRACAO A', 'DM0202 - SUBPRODUTO DEMONSTRACAO B'],
+    'Matéria Prima': ['DM0301 - MATERIA PRIMA DEMONSTRACAO A', 'DM0302 - MATERIA PRIMA DEMONSTRACAO B'],
+  },
+  Recicladora: {
+    Semiacabado: ['DM1001 - FLAKE DEMONSTRACAO VERDE', 'DM1002 - FLAKE DEMONSTRACAO CRISTAL'],
+    Subproduto: ['DM1101 - SUBPRODUTO RECICLAGEM DEMONSTRACAO A', 'DM1102 - SUBPRODUTO RECICLAGEM DEMONSTRACAO B'],
+    'Matéria Prima': ['DM1201 - SUCATA DEMONSTRACAO A', 'DM1202 - SUCATA DEMONSTRACAO B'],
+  },
+};
+
 // ── permissões por pasta ──────────────────────────────────────────────────────
 // Devolve true se `sessao` pode fazer `metodo` em `caminho` (relativo ao repo).
 export function permitido(sessao, metodo, caminho) {
@@ -122,7 +157,7 @@ async function sessaoValida(env, req) {
   if (!u || u.ativo === false) return { erro: 'desativado' };
   if ((u.senhaAlteradaEm || '') !== (p.sv || '')) return { erro: 'sessao' };
   if (!p.pend && u.trocarSenha) return { erro: 'sessao' };
-  return { sessao: { ...p, p: u.perfil, n: u.nome }, usuario: u };
+  return { sessao: { ...p, p: perfilDe(u), n: u.nome }, usuario: u };
 }
 
 // ── limite de tentativas ──────────────────────────────────────────────────────
@@ -172,7 +207,7 @@ export async function tratar(req, env) {
       if (u.ativo === false) return json(req, { erro: 'desativado' }, 403);
       await env.RL.delete(kM);
       const pend = !!u.trocarSenha;
-      return json(req, { token: await criarToken(env, u, { pend }), usuario: { matricula: u.matricula, nome: u.nome, perfil: u.perfil, trocarSenha: pend } });
+      return json(req, { token: await criarToken(env, u, { pend }), usuario: { matricula: u.matricula, nome: u.nome, perfil: perfilDe(u), trocarSenha: pend } });
     }
 
     // 3) quem sou eu (renova a sessão)
@@ -180,7 +215,7 @@ export async function tratar(req, env) {
       const v = await sessaoValida(env, req);
       if (v.erro) return json(req, { erro: v.erro }, v.erro === 'desativado' ? 403 : 401);
       const u = v.usuario;
-      return json(req, { token: await criarToken(env, u, { pend: !!v.sessao.pend }), usuario: { matricula: u.matricula, nome: u.nome, perfil: u.perfil, trocarSenha: !!u.trocarSenha } });
+      return json(req, { token: await criarToken(env, u, { pend: !!v.sessao.pend }), usuario: { matricula: u.matricula, nome: u.nome, perfil: perfilDe(u), trocarSenha: !!u.trocarSenha } });
     }
 
     // 4) criar / trocar a própria senha
@@ -210,7 +245,7 @@ export async function tratar(req, env) {
         else if ((r.status === 409 || r.status === 422) && t < 5) await new Promise(o => setTimeout(o, 250 * t));
         else return json(req, { erro: 'github', status: r.status }, 502);
       }
-      return json(req, { token: await criarToken(env, gravado), usuario: { matricula: gravado.matricula, nome: gravado.nome, perfil: gravado.perfil, trocarSenha: false } });
+      return json(req, { token: await criarToken(env, gravado), usuario: { matricula: gravado.matricula, nome: gravado.nome, perfil: perfilDe(gravado), trocarSenha: false } });
     }
 
     // 5) OCR (Google Vision) — a chave nunca sai daqui
@@ -231,7 +266,7 @@ export async function tratar(req, env) {
       const { paths } = await corpoJson(req, 200000);
       if (!Array.isArray(paths) || paths.length > 100 || !paths.every(p => typeof p === 'string' && /^lancamentos\/[\w.\-]+\.json$/.test(p)))
         return json(req, { erro: 'dados' }, 400);
-      const campos = paths.map((p, i) => `f${i}: object(expression: ${JSON.stringify(`${CFG.branch}:${p}`)}) { ... on Blob { text } }`).join('\n');
+      const campos = paths.map((p, i) => `f${i}: object(expression: ${JSON.stringify(`${CFG.branch}:${caminhoReal(v.sessao, p)}`)}) { ... on Blob { text } }`).join('\n');
       const query = `query { repository(owner: ${JSON.stringify(CFG.owner)}, name: ${JSON.stringify(CFG.repo)}) { ${campos} } }`;
       const r = await gh(env, 'POST', '/graphql', { query });
       const j = await r.json().catch(() => null);
@@ -253,11 +288,16 @@ export async function tratar(req, env) {
         corpo = { ...corpo, branch: CFG.branch };
         delete corpo.committer; delete corpo.author;
       }
-      const r = await gh(env, req.method, `${urlConteudo(caminho)}${req.method === 'GET' ? `?ref=${CFG.branch}` : ''}`, corpo);
+      const demo = ehDemo(v.sessao);
+      const real = caminhoReal(v.sessao, caminho);
+      const r = await gh(env, req.method, `${urlConteudo(real)}${req.method === 'GET' ? `?ref=${CFG.branch}` : ''}`, corpo);
+      if (demo && r.status === 404 && req.method === 'GET' && caminho === 'itens.json')
+        return json(req, { name: 'itens.json', path: 'itens.json', sha: null, encoding: 'base64', content: utf8b64(JSON.stringify(ITENS_DEMO)) });
       let texto = await r.text();
       if (r.ok && req.method === 'GET') {          // remove links temporários de download
         try { const j = JSON.parse(texto); (Array.isArray(j) ? j : [j]).forEach(a => { a.download_url = null; }); texto = JSON.stringify(j); } catch (e) { /* segue */ }
       }
+      if (demo) { try { texto = JSON.stringify(limparDemo(JSON.parse(texto))); } catch (e) { /* segue */ } }
       if (caminho.startsWith('usuarios/')) _cacheUsers = null;
       return new Response(texto, { status: r.status, headers: { ...cors(req), 'Content-Type': 'application/json' } });
     }
