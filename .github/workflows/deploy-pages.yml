@@ -29,17 +29,8 @@ jobs:
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Injetar chave da Cloud Vision API
-        env:
-          VISION_API_KEY: ${{ secrets.VISION_API_KEY }}
-        run: |
-          if [ -n "$VISION_API_KEY" ]; then
-            sed -i "s|__VISION_API_KEY__|$VISION_API_KEY|g" www/index.html
-          fi
-
       # Lista de arquivos + SHA-256 que o app Android usa para se atualizar sozinho
-      # (ver prepararAtualizacaoAndroid em index.html). Fica DEPOIS da injeção da
-      # chave, para o hash do index.html bater com o que o site serve.
+      # (ver prepararAtualizacaoAndroid em index.html).
       - name: Gerar version.json (atualização automática do Android)
         run: |
           python3 - <<'EOF'

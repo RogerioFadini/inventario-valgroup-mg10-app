@@ -6,14 +6,14 @@
   <!-- Segurança: o app só carrega código de si mesmo e da cdnjs, e só conversa
        com o GitHub (dados), o Google Vision (OCR no navegador) e o próprio site
        (atualização). Bloqueia envio de dados para qualquer outro servidor. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' https://api.github.com https://vision.googleapis.com https://rogeriofadini.github.io; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' https://gestao-estoques-mg10.gestao-estoques-mg10-worker.workers.dev https://rogeriofadini.github.io; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Gestão de estoques MG10</title>
   <!-- Incremente esse número a cada deploy relevante — usado pra detectar
        automaticamente quando uma versão mais nova foi publicada (ver
        verificarAtualizacaoDisponivel em DOMContentLoaded). -->
-  <meta name="app-version" content="32">
+  <meta name="app-version" content="33">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0e1d3b">
   <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
@@ -1575,20 +1575,11 @@
         <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6z" />
         </svg>
-        Acesso ao GitHub
+        Administração
       </div>
-      <p style="color:var(--muted);font-size:12.5px;line-height:1.5;margin-bottom:16px;">
-        Cole abaixo o token de acesso pessoal do GitHub (com permissão de escrita no repositório). Ele fica salvo
-        somente neste dispositivo.
-      </p>
-      <div class="field" style="margin-bottom:14px;">
-        <label>Token (Personal Access Token)</label>
-        <input type="password" id="cfgToken" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off">
-      </div>
-      <div style="display:flex;gap:10px;">
-        <button type="button" class="btn-sub" style="margin-top:0;" onclick="salvarConfig()">Salvar</button>
+      <div style="margin-bottom:6px;">
         <button type="button" id="btnCancelarConfig" onclick="fecharConfig()"
-          style="margin-top:0;background:var(--input-bg);border:1px solid var(--border);color:var(--muted);border-radius:var(--r);padding:16px 20px;cursor:pointer;font-family:var(--font);font-size:16px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Cancelar</button>
+          style="margin-top:0;width:100%;background:var(--input-bg);border:1px solid var(--border);color:var(--muted);border-radius:var(--r);padding:12px 20px;cursor:pointer;font-family:var(--font);font-size:14px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Fechar</button>
       </div>
       <div id="cfgAdmin" style="display:none;">
         <button type="button" onclick="abrirUsuarios()"
@@ -1638,7 +1629,6 @@
       </div>
       <div class="login-erro" id="loginErro"></div>
       <button type="button" class="btn-sub" id="loginBtn" onclick="authEnviar()">Entrar</button>
-      <button type="button" class="login-link" onclick="abrirConfig()">Configurar acesso ao GitHub (token)</button>
     </div>
   </div>
 
@@ -4062,77 +4052,50 @@
       return { causa: null, linhasUsadas: idx !== -1 ? [idx] : [] };
     }
 
-    // ─── Token do GitHub (salvo localmente no dispositivo) ────────────────────────
-    const GITHUB_TOKEN_KEY = 'valgroup_mg10_gh_token';
+    // ─── Acesso aos dados (via intermediário) ─────────────────────────────────────
+    // O token do GitHub e a chave do Google Vision NÃO ficam no app nem no aparelho:
+    // ficam num intermediário (Cloudflare Worker, pasta worker/). O app entra com
+    // matrícula + senha e recebe uma sessão assinada; é ela que autoriza cada
+    // leitura/gravação, conforme o perfil (administrador ou operador).
+    const API_URL = 'https://gestao-estoques-mg10.gestao-estoques-mg10-worker.workers.dev';
+    const GH_API = API_URL + '/gh';
 
+    // Sessão atual (ver authSalvarSessao). Mantém o nome antigo para os chamadores.
     async function getGithubToken() {
-      const Prefs = window?.Capacitor?.Plugins?.Preferences;
-      if (Prefs) {
-        try {
-          const r = await Prefs.get({ key: GITHUB_TOKEN_KEY });
-          return r?.value || null;
-        } catch (e) { return null; }
-      }
-      return localStorage.getItem(GITHUB_TOKEN_KEY);
+      return sessaoAtual()?.tok || null;
     }
 
-    async function setGithubToken(token) {
-      const Prefs = window?.Capacitor?.Plugins?.Preferences;
-      if (Prefs) {
-        await Prefs.set({ key: GITHUB_TOKEN_KEY, value: token });
-      } else {
-        localStorage.setItem(GITHUB_TOKEN_KEY, token);
+    // Chamada ao intermediário (login, senha, lotes). Devolve { status, data }.
+    async function apiChamar(metodo, caminho, corpo, tok) {
+      const url = API_URL + caminho;
+      const headers = { 'Content-Type': 'application/json' };
+      if (tok) headers['Authorization'] = 'Bearer ' + tok;
+      if (window.Capacitor?.Plugins?.CapacitorHttp) {
+        const r = await window.Capacitor.Plugins.CapacitorHttp.request({ url, method: metodo, headers, data: corpo });
+        let d = r.data;
+        if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = null; } }
+        return { status: r.status, data: d };
       }
-    }
-
-    // Injetada automaticamente no deploy pelo GitHub Actions (substitui esse
-    // placeholder pelo valor do secret VISION_API_KEY do repositório — ver
-    // .github/workflows/deploy-pages.yml). Nunca aparece no código-fonte do
-    // repositório, só no site já publicado.
-    const VISION_API_KEY_EMBUTIDA = '__VISION_API_KEY__';
-
-    function getVisionApiKey() {
-      // Placeholder não substituído (rodando local, fora do deploy) = sem chave embutida.
-      if (VISION_API_KEY_EMBUTIDA && !VISION_API_KEY_EMBUTIDA.startsWith('__')) return VISION_API_KEY_EMBUTIDA;
-      return null;
+      const r = await fetch(url, { method: metodo, headers, body: corpo ? JSON.stringify(corpo) : undefined });
+      return { status: r.status, data: await r.json().catch(() => null) };
     }
 
     function abrirConfig() {
+      if (!authEhAdmin()) { if (!sessaoAtual()) authMostrarTela('login'); return; }   // engrenagem: só o administrador
       document.getElementById('configModal').classList.add('show');
-      document.getElementById('btnCancelarConfig').style.display = 'block';
-      getGithubToken().then(tok => { document.getElementById('cfgToken').value = tok || ''; });
     }
 
     function fecharConfig() {
       document.getElementById('configModal').classList.remove('show');
     }
 
-    async function salvarConfig() {
-      const token = document.getElementById('cfgToken').value.trim();
-      if (!token) { toast('Informe o token.', 'error'); return; }
-      await setGithubToken(token);
-      toast('Token salvo neste dispositivo.', 'success');
-      fecharConfig();
-      authAposToken();
-    }
-
-    // Na primeira abertura (sem token salvo), força a configuração e esconde o
-    // botão "Cancelar" para garantir que o app não seja usado sem o token.
-    async function garantirTokenConfigurado() {
-      const tok = await getGithubToken();
-      if (!tok) {
-        document.getElementById('cfgToken').value = '';
-        document.getElementById('btnCancelarConfig').style.display = 'none';
-        document.getElementById('configModal').classList.add('show');
-      }
-    }
-    document.addEventListener('DOMContentLoaded', garantirTokenConfigurado);
-
     // ─── Login (matrícula + senha de 8 dígitos) ───────────────────────────────────
     // Usuários ficam em usuarios/usuarios.json no repositório de dados (privado).
-    // A senha NUNCA é gravada: só um hash PBKDF2-SHA256 com sal aleatório por
-    // usuário (não dá para voltar do hash para a senha). Login feito uma vez fica
-    // salvo no aparelho até tocar em "Sair". Toda abertura com internet relê a
+    // A senha NUNCA é gravada nem enviada: o app calcula o hash PBKDF2-SHA256 (com o
+    // sal do usuário) e só o hash vai ao intermediário, que confere e devolve uma
+    // sessão assinada (30 dias, renovada a cada abertura com internet). A conferência
+    // e o limite de tentativas ficam no servidor (worker/). Só o administrador lê a
+    // lista de usuários. Toda abertura com internet revalida a sessão com o servidor; a
     // lista: usuário desativado/removido é desconectado.
     //
     // Formato:
@@ -4226,9 +4189,21 @@
       return ((p[0]?.[0] || '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase() || '?';
     }
 
-    function authSalvarSessao(u) {
-      localStorage.setItem(AUTH.sessaoKey, JSON.stringify({ matricula: u.matricula, nome: u.nome, perfil: u.perfil, em: new Date().toISOString() }));
+    function authSalvarSessao(u, tok) {
+      localStorage.setItem(AUTH.sessaoKey, JSON.stringify({ matricula: u.matricula, nome: u.nome, perfil: u.perfil, tok: tok || sessaoAtual()?.tok || '', em: new Date().toISOString() }));
       authAplicarSessao();
+    }
+    // Servidor recusou a sessão (vencida, senha redefinida ou acesso desativado).
+    let _expirando = false;
+    function authSessaoExpirada(msg) {
+      if (_expirando || !sessaoAtual()) return;
+      _expirando = true;
+      localStorage.removeItem(AUTH.sessaoKey);
+      localStorage.removeItem(AUTH.cacheKey);
+      authAplicarSessao();
+      authMostrarTela('login');
+      toast(msg || 'Sua sessão terminou. Entre de novo.', 'info', 6000);
+      setTimeout(() => { _expirando = false; }, 2000);
     }
 
     function authSair() {
@@ -4241,20 +4216,20 @@
 
     // ── arquivo no GitHub ───────────────────────────────────────────────────────
     function authUrl(comRef) {
-      const base = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${AUTH.arquivo}`;
+      const base = `${GH_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${AUTH.arquivo}`;
       return comRef ? `${base}?ref=${GITHUB_BRANCH}&t=${Date.now()}` : base;
     }
     async function authBuscar(token) {
       const r = await githubRequest('GET', authUrl(true), null, token);
       if (r.status === 404) return { dados: null, sha: null };
-      if (!r.ok) { const e = new Error(r.status === 401 || r.status === 403 ? 'Token sem acesso ao repositório de dados.' : `GitHub respondeu ${r.status}.`); e.status = r.status; throw e; }
+      if (!r.ok) { const e = new Error(r.status === 401 || r.status === 403 ? 'Sem permissão para ver os usuários.' : `Servidor respondeu ${r.status}.`); e.status = r.status; throw e; }
       const d = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
       return { dados: JSON.parse(base64Utf8Decode(d.content)), sha: d.sha };
     }
     // Lê a lista (GitHub; sem internet usa a última baixada). Devolve null se não existe.
     async function authCarregar() {
       const token = await getGithubToken();
-      if (!token) throw Object.assign(new Error('Configure o token do GitHub primeiro.'), { semToken: true });
+      if (!token) throw Object.assign(new Error('Entre com sua matrícula e senha.'), { semToken: true });
       try {
         const r = await authBuscar(token);
         authUsuarios = r.dados; authSha = r.sha;
@@ -4270,7 +4245,7 @@
     // Relê, aplica a operação e grava (refaz se outro aparelho gravou no meio).
     async function authSalvar(operacao, msg) {
       const token = await getGithubToken();
-      if (!token) throw new Error('Configure o token do GitHub primeiro.');
+      if (!token) throw new Error('Entre com sua matrícula e senha.');
       setLoad(true, 'Salvando usuários…');
       try {
         for (let t = 1; t <= 5; t++) {
@@ -4292,7 +4267,7 @@
             return res;
           }
           if ((r.status === 409 || r.status === 422) && t < 5) { await new Promise(ok => setTimeout(ok, 300 * t)); continue; }
-          throw new Error(r.status === 401 || r.status === 403 ? 'Token sem permissão de escrita no repositório de dados.' : `GitHub respondeu ${r.status}.`);
+          throw new Error(r.status === 401 || r.status === 403 ? 'Sem permissão para alterar usuários.' : `Servidor respondeu ${r.status}.`);
         }
       } finally { setLoad(false); }
     }
@@ -4339,6 +4314,13 @@
       return t.ate ? 0 : AUTH.maxTentativas - t.n;
     }
 
+    // Hash calculado aqui, com o sal que o servidor informa; a senha em si não sai do aparelho.
+    async function authHashDoServidor(mat, senha) {
+      const sl = await apiChamar('POST', '/auth/salt', { matricula: mat });
+      if (sl.status !== 200 || !sl.data?.sal) throw new Error(sl.status === 0 || !sl.data ? 'Sem conexão com o servidor.' : `Servidor respondeu ${sl.status}.`);
+      return authHash(senha, sl.data.sal, sl.data.iteracoes || AUTH.iteracoes);
+    }
+
     async function authEnviar() {
       const btn = document.getElementById('loginBtn');
       const mat = document.getElementById('loginMat').value.replace(/\D/g, '');
@@ -4352,44 +4334,37 @@
       try {
         if (authModo === 'trocar') {
           const u = authPendente;
-          const s = await authGerarSenha(senha);
-          await authSalvar(async dados => {
-            const x = authAchar(dados, u.matricula);
-            if (!x || x.ativo === false) throw new Error('Usuário não encontrado ou desativado.');
-            Object.assign(x, s, { trocarSenha: false, senhaAlteradaEm: new Date().toISOString() });
-            return { por: `${x.nome} (${x.matricula})` };
-          }, `${u.matricula} criou a própria senha`);
+          const novo = await authGerarSenha(senha);
+          const r = await apiChamar('POST', '/auth/senha', { novo }, u.tok);
+          if (r.status === 401) { authPendente = null; authMostrarTela('login'); authErro('O tempo para criar a senha acabou. Entre de novo.'); return; }
+          if (r.status !== 200 || !r.data?.token) { authErro(`Não foi possível salvar a senha (${r.status || 'sem conexão'}).`); return; }
           authPendente = null;
-          authSalvarSessao(u);
+          authSalvarSessao(r.data.usuario, r.data.token);
           authEsconderTela();
           logRegistrar('senha', 'Criou a própria senha no primeiro acesso');
           logRegistrar('login', 'Entrou no app');
-          toast(`Senha criada. Bem-vindo, ${u.nome}!`, 'success', 4000);
+          toast(`Senha criada. Bem-vindo, ${r.data.usuario.nome}!`, 'success', 4000);
           return;
         }
         // login
         const min = authBloqueio();
         if (min) { authErro(`Muitas tentativas erradas. Tente de novo em ${min} min.`); return; }
         btn.textContent = 'Conferindo…';
-        const dados = await authCarregar();
-        if (!dados || !(dados.usuarios || []).length) { authErro('Nenhum usuário cadastrado. Fale com o administrador.'); return; }
-        const u = authAchar(dados, mat);
-        const ok = u && u.ativo !== false && await authConfere(u, senha);
-        if (!ok) {
-          const resta = authFalhou();
-          authErro(u && u.ativo === false ? 'Usuário desativado. Fale com o administrador.'
-            : `Matrícula ou senha incorreta.${resta ? ` (${resta} tentativa${resta > 1 ? 's' : ''} até bloquear)` : ` Bloqueado por ${AUTH.bloqueioMin} min.`}`);
-          return;
-        }
+        const hash = await authHashDoServidor(mat, senha);
+        const r = await apiChamar('POST', '/auth/login', { matricula: mat, hash });
+        if (r.status === 429) { authErro(`Muitas tentativas erradas. Tente de novo em ${r.data?.minutos || 15} min.`); return; }
+        if (r.status === 403) { authErro('Usuário desativado. Fale com o administrador.'); return; }
+        if (r.status === 401) { const resta = authFalhou(); authErro(`Matrícula ou senha incorreta.${resta ? ` (${resta} tentativa${resta > 1 ? 's' : ''} até bloquear)` : ` Bloqueado por ${AUTH.bloqueioMin} min.`}`); return; }
+        if (r.status !== 200 || !r.data?.token) { authErro(r.status ? `Servidor respondeu ${r.status}.` : 'Sem conexão com o servidor.'); return; }
         localStorage.removeItem(AUTH.tentativasKey);
-        if (u.trocarSenha) { authPendente = u; authMostrarTela('trocar'); return; }
-        authSalvarSessao(u);
+        const u = r.data.usuario;
+        if (u.trocarSenha) { authPendente = { ...u, tok: r.data.token }; authMostrarTela('trocar'); return; }
+        authSalvarSessao(u, r.data.token);
         authEsconderTela();
         logRegistrar('login', 'Entrou no app');
         toast(`Bem-vindo, ${u.nome.split(' ')[0]}!`, 'success', 3000);
       } catch (err) {
         console.error('[login]', err);
-        if (err.semToken) { authErro(err.message); abrirConfig(); return; }
         authErro(err.message || 'Falha ao entrar.');
       } finally {
         btn.disabled = false;
@@ -4397,41 +4372,29 @@
       }
     }
 
-    // Abertura do app: com sessão salva entra direto e confere em segundo plano.
+    // Abertura do app: com sessão salva entra direto e o servidor revalida em segundo plano.
     async function authIniciar() {
+      localStorage.removeItem('valgroup_mg10_gh_token');      // versões antigas guardavam o token do GitHub aqui
       authAplicarSessao();
       const s = sessaoAtual();
-      if (!s) {
+      if (!s || !s.tok) {                                     // sem sessão (ou sessão da versão antiga)
+        if (s) { localStorage.removeItem(AUTH.sessaoKey); authAplicarSessao(); }
+        localStorage.removeItem(AUTH.cacheKey);
         authMostrarTela('login');
-        if (!(await getGithubToken())) return; // a tela do token já está aberta por cima
-        try {
-          await authCarregar();
-        } catch (e) { /* mostra o erro só ao tentar entrar */ }
         return;
       }
       try {
-        const d = await authCarregar();
-        if (!d || !Array.isArray(d.usuarios)) return;   // lista não lida: mantém a sessão
-        const u = authAchar(d, s.matricula);
-        if (!u || u.ativo === false) {
-          localStorage.removeItem(AUTH.sessaoKey);
-          authAplicarSessao();
-          authMostrarTela('login');
-          toast('Seu acesso foi desativado ou removido. Fale com o administrador.', 'error', 7000);
-          return;
+        const r = await apiChamar('GET', '/auth/me', null, s.tok);
+        if (r.status === 403) return authSessaoExpirada('Seu acesso foi desativado ou removido. Fale com o administrador.');
+        if (r.status === 401) {
+          const redef = r.data?.erro === 'sessao';
+          return authSessaoExpirada(redef ? 'Sua sessão terminou (ou a senha foi redefinida). Entre de novo.' : undefined);
         }
-        if (u.nome !== s.nome || u.perfil !== s.perfil) authSalvarSessao(u);
-        if (u.trocarSenha) { // administrador redefiniu a senha
-          localStorage.removeItem(AUTH.sessaoKey);
-          authAplicarSessao();
-          authMostrarTela('login');
-          toast('Sua senha foi redefinida. Entre com a senha que o administrador passou.', 'info', 7000);
-        }
+        if (r.status !== 200 || !r.data?.token) return;       // sem internet/servidor fora: segue com a sessão salva
+        if (r.data.usuario.trocarSenha) return authSessaoExpirada('Sua senha foi redefinida. Entre com a senha que o administrador passou.');
+        authSalvarSessao(r.data.usuario, r.data.token);        // renova por mais 30 dias
+        if (r.data.usuario.perfil !== 'admin') localStorage.removeItem(AUTH.cacheKey);
       } catch (e) { /* sem internet: segue com a sessão salva */ }
-    }
-    // chamado depois de salvar o token na engrenagem
-    function authAposToken() {
-      if (!sessaoAtual()) authIniciar();
     }
 
     // ── conta (menu do usuário) ─────────────────────────────────────────────────
@@ -4458,14 +4421,14 @@
       if (!authSenhaValida(nova)) return erro('A nova senha tem exatamente 8 caracteres.');
       if (nova !== conf) return erro('As duas senhas novas não são iguais.');
       try {
-        const d = await authCarregar();
-        const u = authAchar(d, s.matricula);
-        if (!u || !(await authConfere(u, atual))) return erro('Senha atual incorreta.');
-        const g = await authGerarSenha(nova);
-        await authSalvar(async dados => {
-          const x = authAchar(dados, s.matricula);
-          Object.assign(x, g, { trocarSenha: false, senhaAlteradaEm: new Date().toISOString() });
-        }, `${s.matricula} trocou a senha`);
+        const hashAtual = await authHashDoServidor(s.matricula, atual);
+        const novo = await authGerarSenha(nova);
+        const r = await apiChamar('POST', '/auth/senha', { hashAtual, novo }, s.tok);
+        if (r.status === 401 && r.data?.erro === 'credenciais') return erro('Senha atual incorreta.');
+        if (r.status === 429) return erro('Muitas tentativas erradas. Tente mais tarde.');
+        if (r.status !== 200 || !r.data?.token) return erro(`Não foi possível trocar a senha (${r.status || 'sem conexão'}).`);
+        authSalvarSessao(r.data.usuario, r.data.token);
+        logRegistrar('senha', 'Trocou a própria senha');
         toast('Senha alterada.', 'success');
         contaAbrirTroca();
       } catch (err) { erro(err.message || 'Falha ao trocar a senha.'); }
@@ -4657,7 +4620,7 @@
         }
         const enviados = new Set();
         for (const [k, evs] of grupos) {
-          const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${LOGS.pasta}/${k}.json`;
+          const url = `${GH_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${LOGS.pasta}/${k}.json`;
           for (let t = 1; t <= 4; t++) {
             const r = await githubRequest('GET', `${url}?ref=${GITHUB_BRANCH}&t=${Date.now()}`, null, token);
             let arq = null, sha = null;
@@ -4718,7 +4681,7 @@
       await logEnviar();   // manda os eventos pendentes deste aparelho antes
       const token = await getGithubToken();
       try {
-        const base = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${LOGS.pasta}/${dia}`;
+        const base = `${GH_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${LOGS.pasta}/${dia}`;
         const r = await githubRequest('GET', `${base}?ref=${GITHUB_BRANCH}&t=${Date.now()}`, null, token);
         logsDoDia = [];
         if (r.ok) {
@@ -5134,10 +5097,8 @@
         // Só Cloud Vision no navegador — sem leitor local de reserva. Se não
         // tiver chave configurada ou a API falhar, o OCR simplesmente não
         // preenche nada (o usuário digita manualmente).
-        const visionKey = await getVisionApiKey();
-        if (!visionKey) throw new Error('Cloud Vision: nenhuma chave configurada');
         _ultimaFonteOCR = 'Cloud Vision';
-        return rodarOCRCloudVision(base64, visionKey);
+        return rodarOCRCloudVision(base64);
       }
 
       _ultimaFonteOCR = 'MLKit (nativo)';
@@ -5176,10 +5137,12 @@
     // no navegador — exige internet e uma chave de API configurada em
     // "Configurar acesso" (ver rodarOCR); sem chave, o OCR simplesmente não
     // preenche nada e o usuário digita manualmente.
-    async function rodarOCRCloudVision(base64, apiKey) {
-      const resp = await fetch(`https://vision.googleapis.com/v1/images:annotate?key=${apiKey}`, {
+    async function rodarOCRCloudVision(base64) {
+      const tok = await getGithubToken();
+      if (!tok) throw new Error('Cloud Vision: faça login');
+      const resp = await fetch(`${API_URL}/vision`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
         body: JSON.stringify({
           requests: [{
             image: { content: base64 },
@@ -5655,7 +5618,7 @@
       const senhaDigitada = document.getElementById('itensSenhaInput').value;
 
       const token = await getGithubToken();
-      if (!token) { toast('Configure o token do GitHub primeiro.', 'error'); fecharItensEditor(); abrirConfig(); return; }
+      if (!token) { toast('Entre com sua matrícula e senha.', 'error'); authMostrarTela('login'); fecharItensEditor(); return; }
 
       setLoad(true, 'Verificando senha...');
       try {
@@ -5854,7 +5817,7 @@
       const novoObj = { _senha: senha, ...itensEditData };
 
       const token = await getGithubToken();
-      if (!token) { toast('Configure o token do GitHub primeiro.', 'error'); return; }
+      if (!token) { toast('Entre com sua matrícula e senha.', 'error'); authMostrarTela('login'); return; }
 
       setLoad(true, 'Salvando lista de itens...');
       try {
@@ -5882,7 +5845,7 @@
           erroEl.textContent = 'O arquivo mudou no GitHub desde que você abriu o editor. Feche e abra de novo para pegar a versão mais recente.';
           erroEl.style.display = 'block';
         } else if (resp.status === 401 || resp.status === 403) {
-          toast('Token inválido ou sem permissão.', 'error'); abrirConfig();
+          toast('Sem permissão para esta ação ou sessão encerrada.', 'error');
         } else {
           erroEl.textContent = `Erro ao salvar (HTTP ${resp.status}).`;
           erroEl.style.display = 'block';
@@ -6237,7 +6200,7 @@
     }
 
     async function gravarNoGithub(caminho, conteudoObj, token) {
-      const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${caminho}`;
+      const url = `${GH_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${caminho}`;
       const body = {
         message: `Lançamento MG10: ${conteudoObj.matricula} - ${conteudoObj.item}`,
         content: base64Utf8(JSON.stringify(conteudoObj, null, 2)),
@@ -6253,9 +6216,11 @@
         const r = await window.Capacitor.Plugins.CapacitorHttp.request({
           url, method: 'PUT', headers, data: body
         });
+        if (r.status === 401 && token === sessaoAtual()?.tok) authSessaoExpirada();
         return { ok: r.status === 200 || r.status === 201, status: r.status };
       } else {
         const r = await fetch(url, { method: 'PUT', headers, body: JSON.stringify(body) });
+        if (r.status === 401 && token === sessaoAtual()?.tok) authSessaoExpirada();
         return { ok: r.ok, status: r.status };
       }
     }
@@ -6286,8 +6251,8 @@
 
       const token = await getGithubToken();
       if (!token) {
-        toast('Configure o token do GitHub primeiro.', 'error', 4000);
-        abrirConfig();
+        toast('Entre com sua matrícula e senha.', 'error', 4000);
+        authMostrarTela('login');
         return;
       }
 
@@ -6679,7 +6644,7 @@
 
     // ── GitHub ──────────────────────────────────────────────────────────────────
     function g2UrlArquivo(comRef) {
-      const base = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${G2.arquivo}`;
+      const base = `${GH_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${G2.arquivo}`;
       return comRef ? `${base}?ref=${GITHUB_BRANCH}&t=${Date.now()}` : base;
     }
 
@@ -6687,7 +6652,7 @@
       const r = await githubRequest('GET', g2UrlArquivo(true), null, token);
       if (r.status === 404) return { estado: g2EstadoVazio(), sha: null, novo: true };
       if (!r.ok) {
-        const e = new Error(r.status === 401 || r.status === 403 ? 'Token sem acesso ao repositório de dados.' : `GitHub respondeu ${r.status}.`);
+        const e = new Error(r.status === 401 || r.status === 403 ? 'Sem permissão para ver os usuários.' : `Servidor respondeu ${r.status}.`);
         e.status = r.status;
         throw e;
       }
@@ -6709,7 +6674,7 @@
       }
       const token = await getGithubToken();
       if (!token) {
-        statusEl.textContent = 'Configure o token do GitHub (engrenagem no topo) para ver e gravar o mapa.';
+        statusEl.textContent = 'Entre com sua matrícula e senha para ver e gravar o mapa.';
         statusEl.classList.add('erro');
         if (!g2Estado) { g2Estado = g2EstadoVazio(); g2Render(); }
         return;
@@ -6736,7 +6701,7 @@
     // tentativas se outro aparelho gravou no meio). Devolve o resultado da operação.
     async function g2Salvar(operacao, msgCarregando = 'Gravando no GitHub…') {
       const token = await getGithubToken();
-      if (!token) { toast('Configure o token do GitHub primeiro.', 'error'); abrirConfig(); return null; }
+      if (!token) { toast('Entre com sua matrícula e senha.', 'error'); authMostrarTela('login'); return null; }
       setLoad(true, msgCarregando);
       try {
         for (let tentativa = 1; tentativa <= 5; tentativa++) {
@@ -6768,7 +6733,7 @@
             await g2Esperar(300 * tentativa);
             continue;
           }
-          throw new Error(r.status === 401 || r.status === 403 ? 'Token sem permissão de escrita no repositório de dados.' : `GitHub respondeu ${r.status}.`);
+          throw new Error(r.status === 401 || r.status === 403 ? 'Sem permissão para alterar usuários.' : `Servidor respondeu ${r.status}.`);
         }
       } finally {
         setLoad(false);
@@ -7999,48 +7964,26 @@
     async function githubRequest(method, caminho, body, token) {
       const url = caminho.startsWith('http')
         ? caminho
-        : `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${caminho}?ref=${GITHUB_BRANCH}`;
+        : `${GH_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${caminho}?ref=${GITHUB_BRANCH}`;
       const headers = {
         'Accept': 'application/vnd.github+json',
         'Authorization': `Bearer ${token}`
       };
       if (body) headers['Content-Type'] = 'application/json';
 
+      let res;
       if (window.Capacitor?.Plugins?.CapacitorHttp) {
         const r = await window.Capacitor.Plugins.CapacitorHttp.request({
           url, method, headers, data: body
         });
-        return { ok: r.status >= 200 && r.status < 300, status: r.status, data: r.data };
+        res = { ok: r.status >= 200 && r.status < 300, status: r.status, data: r.data };
       } else {
         const r = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
         const data = r.status !== 204 ? await r.json().catch(() => null) : null;
-        return { ok: r.ok, status: r.status, data };
+        res = { ok: r.ok, status: r.status, data };
       }
-    }
-
-    // Baixa o .zip do repositório inteiro (1 requisição) e retorna os bytes.
-    async function baixarZipRepositorio(token) {
-      const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/zipball/${GITHUB_BRANCH}`;
-      const headers = { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json' };
-
-      if (window.Capacitor?.Plugins?.CapacitorHttp) {
-        const r = await window.Capacitor.Plugins.CapacitorHttp.request({
-          url, method: 'GET', headers, responseType: 'arraybuffer'
-        });
-        if (r.status < 200 || r.status >= 300) throw new Error('HTTP ' + r.status);
-        // O plugin nativo costuma devolver binário como string base64
-        if (typeof r.data === 'string') {
-          const bin = atob(r.data);
-          const bytes = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          return bytes;
-        }
-        return r.data;
-      } else {
-        const r = await fetch(url, { headers });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return await r.arrayBuffer();
-      }
+      if (res.status === 401 && token && token === sessaoAtual()?.tok) authSessaoExpirada();
+      return res;
     }
 
     // Busca o conteúdo de vários arquivos usando a API GraphQL do GitHub, que
@@ -8048,37 +7991,21 @@
     // requisição busca um lote de arquivos de uma vez via aliases, e os
     // lotes rodam em paralelo — bem mais rápido que 1 requisição por arquivo.
     async function buscarConteudosGraphQL(token, arquivos) {
-      const LOTE = 50;
+      const LOTE = 100;
       const CONCORRENCIA = 6;
       const resultado = new Map(); // path -> dados
 
       async function buscarLote(lote) {
-        const campos = lote.map((arq, i) =>
-          `f${i}: object(expression: ${JSON.stringify(`${GITHUB_BRANCH}:${arq.path}`)}) { ... on Blob { text } }`
-        ).join('\n');
-        const query = `query {
-          repository(owner: ${JSON.stringify(GITHUB_OWNER)}, name: ${JSON.stringify(GITHUB_REPO)}) {
-            ${campos}
-          }
-        }`;
-
-        const r = await fetch('https://api.github.com/graphql', {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query })
-        });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const json = await r.json();
-        if (json.errors && !json.data) throw new Error(json.errors[0]?.message || 'Erro GraphQL');
-
-        const repo = json.data?.repository || {};
-        lote.forEach((arq, i) => {
-          const texto = repo[`f${i}`]?.text;
-          if (texto == null) { console.warn('[Lançamentos] arquivo não encontrado via GraphQL:', arq.path); return; }
+        const r = await apiChamar('POST', '/gh/batch', { paths: lote.map(a => a.path) }, token);
+        if (r.status === 401) authSessaoExpirada();
+        if (r.status < 200 || r.status >= 300 || !r.data) throw new Error('HTTP ' + r.status);
+        lote.forEach(arq => {
+          const texto = r.data[arq.path];
+          if (texto == null) { console.warn('[Lançamentos] arquivo não encontrado:', arq.path); return; }
           try {
             resultado.set(arq.path, JSON.parse(texto));
           } catch (e) {
-            console.warn('[Lançamentos] JSON inválido via GraphQL:', arq.path, e);
+            console.warn('[Lançamentos] JSON inválido:', arq.path, e);
           }
         });
       }
@@ -8093,7 +8020,7 @@
 
     async function carregarLancamentos() {
       const token = await getGithubToken();
-      if (!token) { toast('Configure o token do GitHub primeiro.', 'error'); abrirConfig(); return; }
+      if (!token) { toast('Entre com sua matrícula e senha.', 'error'); authMostrarTela('login'); return; }
 
       const info = document.getElementById('listaInfo');
       const btnTxt = document.getElementById('btnCarregarTxt');
@@ -8108,7 +8035,7 @@
             renderListaCards();
             info.textContent = 'Nenhum lançamento encontrado ainda.';
           } else if (listaResp.status === 401 || listaResp.status === 403) {
-            toast('Token inválido ou sem permissão.', 'error'); abrirConfig();
+            toast('Sem permissão para esta ação ou sessão encerrada.', 'error');
           } else {
             toast('Erro ao buscar lista no GitHub.', 'error');
           }
@@ -8125,10 +8052,10 @@
         // Só funciona no app nativo (Capacitor): no navegador, o zip do GitHub é
         // servido via redirect para codeload.github.com, que não libera CORS para
         // este site — a tentativa sempre falharia e só atrasaria o carregamento.
-        if (window.Capacitor?.Plugins?.CapacitorHttp) {
+        if (false) {   // desativado: o zip traria o repositório inteiro (inclusive usuários)
           try {
             info.textContent = 'Baixando dados do repositório...';
-            const zipBytes = await baixarZipRepositorio(token);
+            const zipBytes = null;
             info.textContent = 'Descompactando e lendo lançamentos...';
             const zip = await JSZip.loadAsync(zipBytes);
 
@@ -8282,7 +8209,7 @@
     async function excluirLancamento() {
       if (exclusaoIndexAtual === null) return;
       const token = await getGithubToken();
-      if (!token) { toast('Configure o token do GitHub primeiro.', 'error'); abrirConfig(); return; }
+      if (!token) { toast('Entre com sua matrícula e senha.', 'error'); authMostrarTela('login'); return; }
 
       const item = lancamentosCache[exclusaoIndexAtual];
       setLoad(true, 'Excluindo lançamento...');
@@ -8304,7 +8231,7 @@
         } else if (resp.status === 409) {
           toast('Arquivo mudou no GitHub. Recarregue a lista e tente de novo.', 'error', 5000);
         } else if (resp.status === 401 || resp.status === 403) {
-          toast('Token inválido ou sem permissão.', 'error'); abrirConfig();
+          toast('Sem permissão para esta ação ou sessão encerrada.', 'error');
         } else {
           toast('Erro ao excluir lançamento.', 'error');
         }
@@ -8346,7 +8273,7 @@
     async function salvarEdicao() {
       if (edicaoIndexAtual === null) return;
       const token = await getGithubToken();
-      if (!token) { toast('Configure o token do GitHub primeiro.', 'error'); abrirConfig(); return; }
+      if (!token) { toast('Entre com sua matrícula e senha.', 'error'); authMostrarTela('login'); return; }
 
       const item = lancamentosCache[edicaoIndexAtual];
       const dadosNovos = {
@@ -8389,7 +8316,7 @@
         } else if (resp.status === 409) {
           toast('Arquivo mudou no GitHub. Recarregue a lista e tente de novo.', 'error', 5000);
         } else if (resp.status === 401 || resp.status === 403) {
-          toast('Token inválido ou sem permissão.', 'error'); abrirConfig();
+          toast('Sem permissão para esta ação ou sessão encerrada.', 'error');
         } else {
           toast('Erro ao salvar edição.', 'error');
         }
