@@ -8,7 +8,7 @@
   <!-- Incremente esse número a cada deploy relevante — usado pra detectar
        automaticamente quando uma versão mais nova foi publicada (ver
        verificarAtualizacaoDisponivel em DOMContentLoaded). -->
-  <meta name="app-version" content="20">
+  <meta name="app-version" content="21">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0e1d3b">
   <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
@@ -485,6 +485,29 @@
     .g2-tag.entrada { color: var(--success); background: rgba(60, 207, 126, .12); }
     .g2-tag.saida { color: var(--danger); background: rgba(229, 72, 77, .12); }
     .g2-tag.mover { color: var(--azul); background: rgba(7, 143, 235, .12); }
+    .g2-tag.bloqueio { color: #f59e0b; background: rgba(245, 158, 11, .12); }
+    .g2-tag.liberacao { color: var(--muted); background: rgba(147, 166, 196, .12); }
+    /* baia indisponível (matéria-prima, pallets, empilhadeira…) */
+    .g2-baia.indisponivel {
+      background: repeating-linear-gradient(135deg, rgba(245, 158, 11, .09) 0 6px, transparent 6px 12px), var(--input-bg);
+      border-color: rgba(245, 158, 11, .45);
+    }
+    .g2-baia.indisponivel::before { background: #f59e0b; }
+    .g2-baia.indisponivel .g2-desc { color: #f5b544; font-style: normal; font-weight: 600; }
+    .g2-baia.indisponivel .g2-qtd { color: #f5b544; }
+    .g2-baia.indisponivel .g2-mini i:not([style]) { background: rgba(245, 158, 11, .10); }
+    .g2-chip.indisp i { background: repeating-linear-gradient(135deg, #f59e0b 0 2px, transparent 2px 4px); border: 1px solid #f59e0b; }
+    .g2-indisp {
+      margin-top: 14px; border: 1px solid rgba(245, 158, 11, .45); border-radius: 10px; padding: 12px 13px;
+      background: repeating-linear-gradient(135deg, rgba(245, 158, 11, .06) 0 8px, transparent 8px 16px), rgba(245, 158, 11, .05);
+    }
+    .g2-indisp .tit { color: #f5b544; font-weight: 700; font-size: 13.5px; display: flex; align-items: center; gap: 7px; }
+    .g2-indisp .det { color: var(--muted); font-size: 12px; margin-top: 4px; line-height: 1.45; }
+    .g2-indisp .det b { color: var(--text); font-weight: 600; }
+    .g2-motivos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+    .g2-motivos .g2-btn2 { justify-content: flex-start; text-align: left; font-size: 12.5px; padding: 9px 11px; }
+    .g2-btn2.sel { border-color: #f59e0b; color: #f5b544; background: rgba(245, 158, 11, .12); }
+    .g2-btn2.aviso { border-color: rgba(245, 158, 11, .5); color: #f5b544; }
     .g2-vazio { color: var(--faint); font-size: 12.5px; padding: 10px 0; }
 
     /* grade da baia por dentro: 2 níveis × 12 pilhas */
@@ -1836,6 +1859,7 @@
         </div>
         <button type="button" class="g2-btn2 pequeno" onclick="g2FecharBaia()">Fechar</button>
       </div>
+      <div id="g2BaiaDisp"></div>
       <div class="g2-grade" id="g2BaiaGrade" style="margin-top:16px;"></div>
       <div id="g2BaiaBag"></div>
       <div class="g2-secao" style="margin-top:18px;">Materiais na baia</div>
@@ -5525,6 +5549,14 @@
               '#f472b6', '#84cc16', '#fb923c', '#2dd4bf', '#eab308', '#818cf8'],
     };
     G2.capacidade = G2.pilhas * G2.niveis;
+    // Motivos para deixar uma baia indisponível (não recebe bag sugerido nem escolhido).
+    const G2_MOTIVOS = {
+      'materia-prima': { rotulo: 'Matéria-prima', curto: 'Matéria-prima' },
+      'pallets': { rotulo: 'Pallets', curto: 'Pallets' },
+      'empilhadeira': { rotulo: 'Carregamento de empilhadeira', curto: 'Empilhadeira' },
+      'outro': { rotulo: 'Outro motivo', curto: 'Indisponível' },
+    };
+    const G2_FILTRO_INDISP = '__indisponivel__';
 
     let g2Estado = null;          // conteúdo do G2.json
     let g2Origem = '';            // 'github' | 'cache' | 'novo'
@@ -5535,6 +5567,7 @@
     let g2BagSelecionado = null;  // UC selecionada no pop-up da baia
     let g2RetUcAchada = null;     // UC encontrada no pop-up de retirar
     let g2Piscar = null;          // baia que acabou de receber bag
+    let g2DispForm = null;        // formulário "marcar indisponível" aberto: { motivo, obs }
 
     // ── utilidades ──────────────────────────────────────────────────────────────
     function g2Esc(v) {
@@ -5653,11 +5686,21 @@
       return { itens, principal: itens[0] || null, qtd: g2Ocupados(baia, ignorarUc), peso };
     }
 
+    // ── baia indisponível ───────────────────────────────────────────────────────
+    function g2Indisp(baia) { return baia && baia.indisponivel && baia.indisponivel.motivo ? baia.indisponivel : null; }
+    function g2MotivoTexto(ind, curto = false) {
+      if (!ind) return '';
+      const m = G2_MOTIVOS[ind.motivo] || G2_MOTIVOS.outro;
+      if (ind.motivo === 'outro' && ind.obs) return ind.obs;
+      return curto ? m.curto : m.rotulo;
+    }
+
     // ── regra de sugestão ───────────────────────────────────────────────────────
     function g2SugerirBaia(estado, codigoItem, ignorarUc = null) {
       const info = [];
       for (let n = 1; n <= G2.totalBaias; n++) {
         const baia = estado.baias[n];
+        if (g2Indisp(baia)) continue;   // indisponível: fora da sugestão
         const bags = baia.bags.filter(b => b.uc !== ignorarUc);
         const mesmo = codigoItem ? bags.filter(b => g2Cod(b.item) === codigoItem).length : 0;
         info.push({ n, qtd: bags.length, livre: !!g2ProximaPosicao(baia, ignorarUc), mesmo, outros: bags.length - mesmo,
@@ -5677,7 +5720,7 @@
       }
       const comEspaco = info.filter(i => i.livre).sort((a, b) => a.distintos - b.distintos || a.qtd - b.qtd || a.n - b.n);
       if (comEspaco.length) return { baia: comEspaco[0].n, motivo: 'Sem baia vazia: esta vai ficar com itens misturados.', misturar: true };
-      return null;
+      return null;   // sem baia disponível com espaço
     }
 
     // ── operações (sempre sobre o estado mais novo, dentro de g2Salvar) ─────────
@@ -5701,6 +5744,8 @@
         }
       }
       const baia = estado.baias[baiaNum];
+      const ind = g2Indisp(baia);
+      if (ind) throw new Error(`A baia ${baiaNum} está indisponível (${g2MotivoTexto(ind)}). Escolha outra baia.`);
       let ajustada = false;
       if (!g2PosicaoValida(baia, pilha, nivel)) {
         const prox = g2ProximaPosicao(baia);
@@ -5733,6 +5778,22 @@
       g2Registrar(estado, { tipo: 'saida', em: g2Agora(), por, uc, item: achado.bag.item, desc: achado.bag.desc,
                             baia: achado.baia, pilha: achado.bag.pilha, nivel: achado.bag.nivel });
       return { baia: achado.baia, bag: achado.bag, desceram, mensagem: `retira ${uc} da baia ${achado.baia}` };
+    }
+
+    function g2OpIndisponivel(estado, baiaNum, motivo, obs, por) {
+      const baia = estado.baias[baiaNum];
+      const ind = { motivo, obs: obs || '', em: g2Agora(), por };
+      baia.indisponivel = ind;
+      g2Registrar(estado, { tipo: 'bloqueio', em: ind.em, por, baia: baiaNum, motivo, obs: ind.obs });
+      return { baia: baiaNum, mensagem: `baia ${baiaNum} indisponível (${g2MotivoTexto(ind)})` };
+    }
+
+    function g2OpLiberar(estado, baiaNum, por) {
+      const baia = estado.baias[baiaNum];
+      const ind = g2Indisp(baia);
+      delete baia.indisponivel;
+      if (ind) g2Registrar(estado, { tipo: 'liberacao', em: g2Agora(), por, baia: baiaNum, motivo: ind.motivo, obs: ind.obs || '' });
+      return { baia: baiaNum, mensagem: `baia ${baiaNum} liberada` };
     }
 
     // ── GitHub ──────────────────────────────────────────────────────────────────
@@ -5862,12 +5923,14 @@
       const termo = (document.getElementById('g2Busca')?.value || '').trim().toUpperCase();
 
       // números gerais
-      let total = 0, vazias = 0, peso = 0;
+      let total = 0, vazias = 0, peso = 0, indisp = 0, totalDisp = 0;
       const itens = new Map();
       for (let n = 1; n <= G2.totalBaias; n++) {
         const bags = e.baias[n].bags;
+        const bloqueada = !!g2Indisp(e.baias[n]);
         total += bags.length;
-        if (!bags.length) vazias++;
+        if (bloqueada) indisp++;
+        else { totalDisp += bags.length; if (!bags.length) vazias++; }
         for (const b of bags) {
           peso += g2Num(b.peso);
           const c = g2Cod(b.item);
@@ -5876,12 +5939,13 @@
           itens.set(c, it);
         }
       }
-      const capacidade = G2.totalBaias * G2.capacidade;
-      const pct = Math.round(total / capacidade * 100);
+      // ocupação conta só as baias disponíveis (indisponível não recebe bag)
+      const capacidade = (G2.totalBaias - indisp) * G2.capacidade;
+      const pct = capacidade ? Math.min(100, Math.round(totalDisp / capacidade * 100)) : 100;
       document.getElementById('g2Kpis').innerHTML = `
-        <div class="g2-kpi"><span>Ocupação</span><b>${pct}%</b><small>${total} de ${capacidade} bags</small>
+        <div class="g2-kpi"><span>Ocupação</span><b>${pct}%</b><small>${totalDisp} de ${capacidade} bags${total > totalDisp ? ` · +${total - totalDisp} em baia indisponível` : ''}</small>
           <div class="g2-ocup"><i style="width:${pct}%"></i></div></div>
-        <div class="g2-kpi"><span>Baias vazias</span><b>${vazias}</b><small>de ${G2.totalBaias} baias</small></div>
+        <div class="g2-kpi"><span>Baias vazias</span><b>${vazias}</b><small>de ${G2.totalBaias - indisp} disponíveis${indisp ? ` · ${indisp} indisponíve${indisp > 1 ? 'is' : 'l'}` : ''}</small></div>
         <div class="g2-kpi"><span>Materiais</span><b>${itens.size}</b><small>itens diferentes</small></div>
         <div class="g2-kpi"><span>Peso</span><b>${g2FmtKg(peso)}</b><small>soma das etiquetas</small></div>`;
 
@@ -5907,17 +5971,21 @@
         const baia = e.baias[n];
         const res = g2ResumoBaia(baia);
         const slots = g2Slots(baia);
+        const ind = g2Indisp(baia);
         const filtrando = !!(termo || g2Filtro);
         const bate = termo ? baia.bags.some(b => g2BagBateBusca(b, termo))
+                           : g2Filtro === G2_FILTRO_INDISP ? !!ind
                            : g2Filtro ? baia.bags.some(b => g2Cod(b.item) === g2Filtro) : false;
         const classes = ['g2-baia'];
-        if (!res.qtd) classes.push('vazia');
+        if (ind) classes.push('indisponivel');
+        else if (!res.qtd) classes.push('vazia');
         if (res.qtd >= G2.capacidade) classes.push('cheia');
         if (filtrando) classes.push(bate ? 'destaque' : 'apagada');
         if (sugerida === n) classes.push('sugerida');
         if (g2Piscar === n) classes.push('piscar');
         const cor = res.principal ? g2Cor(cores, res.principal.codigo) : 'transparent';
-        const desc = !res.qtd ? 'Vazia'
+        const desc = ind ? g2MotivoTexto(ind, true) + (res.qtd ? ` · ${res.qtd} bag${res.qtd > 1 ? 's' : ''}` : '')
+          : !res.qtd ? 'Vazia'
           : (res.principal.desc || res.principal.codigo) + (res.itens.length > 1 ? ` +${res.itens.length - 1}` : '');
         let mini = '';
         for (let nivel = G2.niveis; nivel >= 1; nivel--) {
@@ -5927,9 +5995,9 @@
           }
         }
         return `<button type="button" class="${classes.join(' ')}" style="--cor:${cor}" onclick="g2AbrirBaia(${n})"
-                  title="Baia ${n}: ${res.qtd}/${G2.capacidade}">
+                  title="${g2Esc(ind ? `Baia ${n}: indisponível — ${g2MotivoTexto(ind)}${ind.obs && ind.motivo !== 'outro' ? ' (' + ind.obs + ')' : ''}` : `Baia ${n}: ${res.qtd}/${G2.capacidade}`)}">
           <div class="g2-baia-top"><span class="g2-num">${n}</span><span class="g2-desc">${g2Esc(desc)}</span>
-            <span class="g2-qtd">${res.qtd}/${G2.capacidade}</span></div>
+            <span class="g2-qtd">${ind ? '⛔' : `${res.qtd}/${G2.capacidade}`}</span></div>
           <div class="g2-mini">${mini}</div></button>`;
       };
       document.getElementById('g2Mapa').innerHTML = `
@@ -5943,11 +6011,21 @@
         <button type="button" class="g2-chip${g2Filtro === it.codigo ? ' ativo' : ''}" style="--cor:${g2Cor(cores, it.codigo)}"
                 onclick="g2AlternarFiltro('${g2Esc(it.codigo)}')" title="${g2Esc(it.codigo)} — ${g2Esc(it.desc)}">
           <i></i><span>${g2Esc(it.desc || it.codigo)}</span><small>${it.bags} · ${it.baias.size} baia${it.baias.size > 1 ? 's' : ''}</small>
-        </button>`).join('');
+        </button>`).join('') + (indisp ? `
+        <button type="button" class="g2-chip indisp${g2Filtro === G2_FILTRO_INDISP ? ' ativo' : ''}" style="--cor:#f59e0b"
+                onclick="g2AlternarFiltro('${G2_FILTRO_INDISP}')" title="Baias que não recebem bag">
+          <i></i><span>Indisponível</span><small>${indisp} baia${indisp > 1 ? 's' : ''}</small>
+        </button>` : '');
 
       // histórico
       const hist = (e.historico || []).slice(0, 10);
       document.getElementById('g2Historico').innerHTML = hist.length ? hist.map(m => {
+        if (m.tipo === 'bloqueio' || m.tipo === 'liberacao') {
+          const txt = g2MotivoTexto({ motivo: m.motivo, obs: m.obs });
+          return `<div class="g2-mov"><span class="g2-tag ${m.tipo}">${m.tipo === 'bloqueio' ? 'Indisponível' : 'Liberada'}</span>
+            <div><b>Baia ${m.baia}</b> <span style="color:var(--muted)">${g2Esc(txt)}${m.obs && m.motivo !== 'outro' ? ' · ' + g2Esc(m.obs) : ''}</span>
+            <small>${g2FmtData(m.em)} · ${g2Esc(m.por || '')}</small></div></div>`;
+        }
         const rotulo = m.tipo === 'entrada' ? 'Entrada' : m.tipo === 'saida' ? 'Saída' : 'Movido';
         const onde = m.tipo === 'mover' ? `Baia ${m.deBaia} → ${m.baia}` : `Baia ${m.baia}`;
         return `<div class="g2-mov"><span class="g2-tag ${g2Esc(m.tipo)}">${rotulo}</span>
@@ -6065,7 +6143,7 @@
         g2Pendente.nivel = pos.nivel;
       } else {
         g2Pendente.baia = null;
-        g2Pendente.motivo = 'Galpão lotado: nenhuma baia com espaço.';
+        g2Pendente.motivo = 'Galpão lotado: nenhuma baia disponível com espaço.';
       }
       g2PosRender();
     }
@@ -6080,6 +6158,7 @@
       const n = parseInt(valor, 10);
       if (!g2Pendente || !n) return;
       const origem = g2PosOrigem();
+      if (g2Indisp(g2Estado.baias[n])) { toast(`Baia ${n} está indisponível.`, 'error'); g2PosRender(); return; }
       const pos = g2ProximaPosicao(g2Estado.baias[n], origem ? origem.bag.uc : null);
       g2Pendente.baia = n;
       g2Pendente.manual = true;
@@ -6122,6 +6201,11 @@
       let opts = '<option value="">— Escolher outra baia —</option>';
       for (let b = 1; b <= G2.totalBaias; b++) {
         const res = g2ResumoBaia(e.baias[b], ignorar);
+        const ind = g2Indisp(e.baias[b]);
+        if (ind) {
+          opts += `<option value="${b}" disabled>Baia ${b} — indisponível · ${g2Esc(g2MotivoTexto(ind, true))}</option>`;
+          continue;
+        }
         const cheia = !g2ProximaPosicao(e.baias[b], ignorar);
         const desc = res.principal ? (res.principal.desc || res.principal.codigo) + (res.itens.length > 1 ? ` +${res.itens.length - 1}` : '') : 'vazia';
         opts += `<option value="${b}"${b === n ? ' selected' : ''}${cheia && b !== n ? ' disabled' : ''}>Baia ${b} — ${res.qtd}/${G2.capacidade} · ${g2Esc(desc)}${cheia ? ' (cheia)' : ''}</option>`;
@@ -6181,6 +6265,7 @@
     function g2AbrirBaia(n) {
       g2BaiaAberta = n;
       g2BagSelecionado = null;
+      g2DispForm = null;
       g2BaiaRender();
       document.getElementById('g2BaiaModal').classList.add('show');
     }
@@ -6205,6 +6290,7 @@
       document.getElementById('g2BaiaTitulo').textContent = `Baia ${n}`;
       document.getElementById('g2BaiaSub').textContent =
         `${res.qtd} de ${G2.capacidade} bags · ${g2FmtKg(res.peso)} · lado ${G2.ladoEsquerdo.includes(n) ? 'esquerdo' : 'direito'} do corredor`;
+      g2BaiaDispRender(baia, res);
       document.getElementById('g2BaiaGrade').innerHTML = g2GradeHtml(baia, cores, 'ver', { selUc: g2BagSelecionado });
 
       const bag = g2BagSelecionado ? baia.bags.find(b => b.uc === g2BagSelecionado) : null;
@@ -6229,6 +6315,91 @@
         <div class="g2-mov"><span class="g2-cor" style="--cor:${g2Cor(cores, it.codigo)}"></span>
           <div><b>${g2Esc(it.desc || it.codigo)}</b><small>${g2Esc(it.codigo)} · ${it.qtd} bag${it.qtd > 1 ? 's' : ''} · ${g2FmtKg(it.peso)}</small></div></div>`).join('')
         : '<div class="g2-vazio">Nenhum material.</div>';
+    }
+
+    // Disponibilidade da baia: aviso + "Liberar", ou botão/formulário para marcar indisponível.
+    function g2BaiaDispRender(baia, res) {
+      const el = document.getElementById('g2BaiaDisp');
+      const ind = g2Indisp(baia);
+      if (ind) {
+        const m = G2_MOTIVOS[ind.motivo] || G2_MOTIVOS.outro;
+        el.innerHTML = `<div class="g2-indisp">
+          <div class="tit">⛔ Baia indisponível · ${g2Esc(m.rotulo)}</div>
+          <div class="det">${ind.obs ? `<b>${g2Esc(ind.obs)}</b><br>` : ''}Desde ${g2FmtData(ind.em)} · ${g2Esc(ind.por || '')}<br>
+            Não recebe bag (nem pela sugestão, nem escolhendo).${res.qtd ? ` Os ${res.qtd} bag${res.qtd > 1 ? 's' : ''} que já estão aqui continuam no mapa.` : ''}</div>
+          <button type="button" class="g2-btn2" style="margin-top:10px;width:100%;" onclick="g2LiberarBaia()">Liberar baia</button>
+        </div>`;
+        return;
+      }
+      if (!g2DispForm) {
+        el.innerHTML = `<button type="button" class="g2-btn2 aviso" style="margin-top:12px;width:100%;" onclick="g2DispAbrir()">
+          ⛔ Deixar baia indisponível</button>`;
+        return;
+      }
+      el.innerHTML = `<div class="g2-indisp">
+        <div class="tit">Deixar a baia ${g2BaiaAberta} indisponível</div>
+        <div class="det">A baia sai da sugestão e não pode ser escolhida para bags até ser liberada.</div>
+        <div class="g2-motivos">${Object.entries(G2_MOTIVOS).map(([k, m]) => `
+          <button type="button" class="g2-btn2${g2DispForm.motivo === k ? ' sel' : ''}" onclick="g2DispMotivo('${k}')">${g2Esc(m.rotulo)}</button>`).join('')}
+        </div>
+        <input type="text" id="g2DispObs" maxlength="80" value="${g2Esc(g2DispForm.obs)}"
+               placeholder="${g2DispForm.motivo === 'outro' ? 'Descreva o motivo (obrigatório)' : 'Observação (opcional)'}"
+               oninput="g2DispForm.obs = this.value" autocomplete="off">
+        <div style="display:flex;gap:10px;margin-top:10px;">
+          <button type="button" class="g2-btn2" style="flex:1;" onclick="g2DispCancelar()">Cancelar</button>
+          <button type="button" class="g2-btn2 aviso" style="flex:1;" onclick="g2DispConfirmar()"${g2DispForm.motivo ? '' : ' disabled'}>Confirmar</button>
+        </div>
+      </div>`;
+    }
+
+    function g2DispAbrir() { g2DispForm = { motivo: null, obs: '' }; g2BaiaRender(); }
+    function g2DispCancelar() { g2DispForm = null; g2BaiaRender(); }
+    function g2DispMotivo(k) {
+      if (!g2DispForm) return;
+      g2DispForm.obs = document.getElementById('g2DispObs')?.value ?? g2DispForm.obs;
+      g2DispForm.motivo = k;
+      g2BaiaRender();
+      if (k === 'outro') document.getElementById('g2DispObs')?.focus();
+    }
+
+    async function g2DispConfirmar() {
+      const n = g2BaiaAberta;
+      if (!n || !g2DispForm?.motivo) return;
+      const motivo = g2DispForm.motivo;
+      const obs = (document.getElementById('g2DispObs')?.value || '').trim();
+      if (motivo === 'outro' && !obs) { toast('Descreva o motivo.', 'error'); document.getElementById('g2DispObs')?.focus(); return; }
+      const por = g2Responsavel();
+      try {
+        const r = await g2Salvar(estado => g2OpIndisponivel(estado, n, motivo, obs, por), 'Marcando baia indisponível…');
+        if (!r) return;
+        g2DispForm = null;
+        g2Render();
+        if (g2BaiaAberta === n) g2BaiaRender();
+        toast(`Baia ${n} indisponível: ${G2_MOTIVOS[motivo].rotulo}.`, 'success', 4500);
+      } catch (err) {
+        console.error('[G2] indisponível', err);
+        toast(err.message || 'Falha ao gravar no GitHub.', 'error', 6000);
+        await g2Carregar(true);
+        if (g2BaiaAberta) g2BaiaRender();
+      }
+    }
+
+    async function g2LiberarBaia() {
+      const n = g2BaiaAberta;
+      if (!n) return;
+      const por = g2Responsavel();
+      try {
+        const r = await g2Salvar(estado => g2OpLiberar(estado, n, por), 'Liberando baia…');
+        if (!r) return;
+        g2Render();
+        if (g2BaiaAberta === n) g2BaiaRender();
+        toast(`Baia ${n} liberada.`, 'success', 4000);
+      } catch (err) {
+        console.error('[G2] liberar', err);
+        toast(err.message || 'Falha ao gravar no GitHub.', 'error', 6000);
+        await g2Carregar(true);
+        if (g2BaiaAberta) g2BaiaRender();
+      }
     }
 
     function g2MoverBag(uc) {
