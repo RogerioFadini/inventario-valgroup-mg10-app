@@ -8,7 +8,7 @@
   <!-- Incremente esse número a cada deploy relevante — usado pra detectar
        automaticamente quando uma versão mais nova foi publicada (ver
        verificarAtualizacaoDisponivel em DOMContentLoaded). -->
-  <meta name="app-version" content="25">
+  <meta name="app-version" content="26">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0e1d3b">
   <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
@@ -1645,7 +1645,11 @@
         <div class="field"><label>Matrícula</label><input type="text" inputmode="numeric" id="usrMat" maxlength="4" placeholder="4 dígitos" autocomplete="off"
                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 4)"></div>
       </div>
-      <button type="button" class="btn-sub" style="margin-top:0;" onclick="usrAdicionar()">Cadastrar (gera senha provisória)</button>
+      <div class="field">
+        <label>Senha genérica (para passar à pessoa)</label>
+        <input type="text" id="usrProv" maxlength="32" autocomplete="off" placeholder="mín. 8 caracteres">
+      </div>
+      <button type="button" class="btn-sub" style="margin-top:0;" onclick="usrAdicionar()">Cadastrar com a senha genérica</button>
       <div id="usrSenhaInfo" style="margin-top:12px;"></div>
       <div class="g2-secao" style="margin-top:18px;">Cadastrados</div>
       <div id="usrLista"></div>
@@ -4418,6 +4422,7 @@
       fecharConta();
       fecharConfig();
       document.getElementById('usrSenhaInfo').innerHTML = '';
+      document.getElementById('usrProv').value = localStorage.getItem(USR_GENERICA_KEY) || USR_GENERICA_PADRAO;
       document.getElementById('usuariosModal').classList.add('show');
       document.getElementById('usrLista').innerHTML = '<div class="g2-vazio">Carregando…</div>';
       try { await authCarregar(); } catch (e) { toast(e.message, 'error'); }
@@ -4433,25 +4438,32 @@
         <div class="usr-item${u.ativo === false ? ' inativo' : ''}">
           <div class="usr-ini">${g2Esc(authIniciais(u.nome))}</div>
           <div class="usr-txt"><b>${g2Esc(u.nome)}${u.matricula === eu ? ' <small>(você)</small>' : ''}</b>
-            <small>Matrícula ${g2Esc(u.matricula)} · ${u.perfil === 'admin' ? 'Administrador' : 'Operador'}${u.ativo === false ? ' · desativado' : ''}${u.trocarSenha ? ' · aguardando criar senha' : ''}</small></div>
+            <small>Matrícula ${g2Esc(u.matricula)} · ${u.perfil === 'admin' ? 'Administrador' : 'Operador'}${u.ativo === false ? ' · desativado' : ''}${u.trocarSenha ? ' · com senha genérica (ainda não criou a dele)' : ''}</small></div>
           <div class="usr-acoes">
-            <button type="button" class="g2-btn2 pequeno" onclick="usrRedefinir('${u.matricula}')" title="Gerar senha provisória">Senha</button>
+            <button type="button" class="g2-btn2 pequeno" onclick="usrRedefinir('${u.matricula}')" title="Voltar para a senha genérica">Resetar senha</button>
             ${u.matricula !== eu ? `
             <button type="button" class="g2-btn2 pequeno${u.ativo === false ? '' : ' perigo'}" onclick="usrAtivo('${u.matricula}')">${u.ativo === false ? 'Reativar' : 'Desativar'}</button>` : ''}
           </div>
         </div>`).join('') || '<div class="g2-vazio">Nenhum usuário.</div>';
     }
 
-    function usrSenhaProvisoria() {
-      const n = crypto.getRandomValues(new Uint32Array(1))[0] % 100000000;
-      return String(n).padStart(8, '0');
+    // Senha genérica dos cadastros novos e das senhas redefinidas. O administrador
+    // escolhe e o app lembra neste aparelho. No 1º login a pessoa cria a própria.
+    const USR_GENERICA_KEY = 'valgroup_mg10_senha_generica';
+    const USR_GENERICA_PADRAO = 'Valgroup10';
+    function usrSenhaGenerica() {
+      const el = document.getElementById('usrProv');
+      const v = (el?.value || '').trim() || localStorage.getItem(USR_GENERICA_KEY) || USR_GENERICA_PADRAO;
+      if (!authSenhaValida(v)) { toast('A senha genérica precisa ter pelo menos 8 caracteres.', 'error'); el?.focus(); return null; }
+      localStorage.setItem(USR_GENERICA_KEY, v);
+      return v;
     }
     function usrMostrarSenha(nome, mat, senha) {
       document.getElementById('usrSenhaInfo').innerHTML = `
         <div class="g2-aviso" style="border-color:var(--accent);">
-          Senha provisória de <b>${g2Esc(nome)}</b> (matrícula ${g2Esc(mat)}):
-          <div style="font-size:26px;font-weight:800;letter-spacing:.25em;margin:6px 0;color:var(--accent2);font-variant-numeric:tabular-nums;">${senha}</div>
-          Passe para a pessoa. No primeiro login ela cria a própria senha. Esta senha não aparece de novo.
+          <b>${g2Esc(nome)}</b> (matrícula ${g2Esc(mat)}) entra com a senha genérica:
+          <div style="font-size:22px;font-weight:800;letter-spacing:.08em;margin:6px 0;color:var(--accent2);">${g2Esc(senha)}</div>
+          No primeiro login o app pede para ela criar a própria senha.
         </div>`;
     }
 
@@ -4461,7 +4473,8 @@
       const perfil = 'operador';
       if (nome.length < 3) return toast('Informe o nome completo.', 'error');
       if (!authMatValida(mat)) return toast('A matrícula tem 4 dígitos.', 'error');
-      const senha = usrSenhaProvisoria();
+      const senha = usrSenhaGenerica();
+      if (!senha) return;
       try {
         const g = await authGerarSenha(senha);
         await authSalvar(async dados => {
@@ -4478,8 +4491,9 @@
 
     async function usrRedefinir(mat) {
       const u = authAchar(authUsuarios, mat);
-      if (!u || !confirm(`Gerar uma senha provisória nova para ${u.nome}? A senha atual deixa de valer.`)) return;
-      const senha = usrSenhaProvisoria();
+      const senha = usrSenhaGenerica();
+      if (!senha) return;
+      if (!u || !confirm(`Voltar ${u.nome} para a senha genérica? A senha atual deixa de valer e no próximo login ela cria uma nova.`)) return;
       try {
         const g = await authGerarSenha(senha);
         await authSalvar(async dados => {
