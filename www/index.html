@@ -8,7 +8,7 @@
   <!-- Incremente esse número a cada deploy relevante — usado pra detectar
        automaticamente quando uma versão mais nova foi publicada (ver
        verificarAtualizacaoDisponivel em DOMContentLoaded). -->
-  <meta name="app-version" content="26">
+  <meta name="app-version" content="27">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0e1d3b">
   <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
@@ -1594,13 +1594,13 @@
       <div class="field">
         <label id="loginSenhaRot">Senha</label>
         <div class="login-senha">
-          <input type="password" id="loginSenha" maxlength="32" autocomplete="current-password" onkeydown="if (event.key === 'Enter') authEnviar()">
+          <input type="password" id="loginSenha" maxlength="8" autocomplete="current-password" onkeydown="if (event.key === 'Enter') authEnviar()">
           <button type="button" class="login-olho" onclick="authOlho('loginSenha', this)" title="Mostrar senha">👁</button>
         </div>
       </div>
       <div class="field" id="loginCampoConf" style="display:none;">
         <label>Confirme a senha</label>
-        <input type="password" id="loginConf" maxlength="32" autocomplete="new-password" onkeydown="if (event.key === 'Enter') authEnviar()">
+        <input type="password" id="loginConf" maxlength="8" autocomplete="new-password" onkeydown="if (event.key === 'Enter') authEnviar()">
       </div>
       <div class="login-erro" id="loginErro"></div>
       <button type="button" class="btn-sub" id="loginBtn" onclick="authEnviar()">Entrar</button>
@@ -1618,9 +1618,9 @@
       </div>
       <button type="button" class="g2-btn2" style="width:100%;" onclick="contaAbrirTroca()">Trocar minha senha</button>
       <div id="contaTrocar" style="display:none;margin-top:12px;">
-        <div class="field"><label>Senha atual</label><input type="password" id="contaAtual" maxlength="32" autocomplete="current-password"></div>
-        <div class="field"><label>Nova senha (mín. 8 caracteres)</label><input type="password" id="contaNova" maxlength="32" autocomplete="new-password"></div>
-        <div class="field"><label>Confirme a nova senha</label><input type="password" id="contaConf" maxlength="32" autocomplete="new-password"></div>
+        <div class="field"><label>Senha atual</label><input type="password" id="contaAtual" maxlength="8" autocomplete="current-password"></div>
+        <div class="field"><label>Nova senha (8 caracteres)</label><input type="password" id="contaNova" maxlength="8" autocomplete="new-password"></div>
+        <div class="field"><label>Confirme a nova senha</label><input type="password" id="contaConf" maxlength="8" autocomplete="new-password"></div>
         <div class="login-erro" id="contaErro"></div>
         <button type="button" class="btn-sub" onclick="contaSalvarSenha()">Salvar nova senha</button>
       </div>
@@ -1647,7 +1647,7 @@
       </div>
       <div class="field">
         <label>Senha genérica (para passar à pessoa)</label>
-        <input type="text" id="usrProv" maxlength="32" autocomplete="off" placeholder="mín. 8 caracteres">
+        <input type="text" id="usrProv" maxlength="8" autocomplete="off" placeholder="8 caracteres">
       </div>
       <button type="button" class="btn-sub" style="margin-top:0;" onclick="usrAdicionar()">Cadastrar com a senha genérica</button>
       <div id="usrSenhaInfo" style="margin-top:12px;"></div>
@@ -4111,7 +4111,7 @@
     async function authConfere(usuario, senha) {
       return authIguais(await authHash(senha, usuario.sal, usuario.iteracoes || AUTH.iteracoes), usuario.hash);
     }
-    const authSenhaValida = s => typeof s === 'string' && s.length >= 8 && s.length <= 32;
+    const authSenhaValida = s => typeof s === 'string' && s.length === 8;   // exatamente 8 caracteres (letras e/ou números)
     const authMatValida = m => /^\d{4}$/.test(m);
 
     // ── sessão ──────────────────────────────────────────────────────────────────
@@ -4234,14 +4234,14 @@
       const sub = {
         login: 'Entre com sua matrícula e sua senha.',
         primeiro: 'Primeiro acesso do administrador: confirme seu nome e a senha. Depois você cadastra os demais pela engrenagem.',
-        trocar: `Olá, ${authPendente?.nome || ''}. Crie sua senha (pelo menos 8 caracteres) para continuar.`
+        trocar: `Olá, ${authPendente?.nome || ''}. Crie sua senha de 8 caracteres (letras e/ou números) para continuar.`
       }[modo];
       document.getElementById('loginTitulo').textContent = titulo;
       document.getElementById('loginSub').textContent = sub;
       document.getElementById('loginCampoNome').style.display = modo === 'primeiro' ? '' : 'none';
       document.getElementById('loginCampoMat').style.display = modo === 'trocar' ? 'none' : '';
       document.getElementById('loginCampoConf').style.display = modo === 'login' ? 'none' : '';
-      document.getElementById('loginSenhaRot').textContent = modo === 'trocar' ? 'Nova senha (mín. 8 caracteres)' : 'Senha';
+      document.getElementById('loginSenhaRot').textContent = modo === 'trocar' ? 'Nova senha (8 caracteres)' : 'Senha';
       document.getElementById('loginBtn').textContent = { login: 'Entrar', primeiro: 'Criar administrador', trocar: 'Salvar senha e entrar' }[modo];
       if (modo !== 'primeiro') document.getElementById('loginSenha').value = '';
       document.getElementById('loginConf').value = '';
@@ -4274,7 +4274,7 @@
       const conf = document.getElementById('loginConf').value;
       authErro('');
       if (authModo !== 'trocar' && !authMatValida(mat)) { authErro('A matrícula tem 4 dígitos.'); return; }
-      if (!authSenhaValida(senha)) { authErro('A senha precisa ter pelo menos 8 caracteres.'); return; }
+      if (!authSenhaValida(senha)) { authErro('A senha tem exatamente 8 caracteres.'); return; }
       if (authModo !== 'login' && senha !== conf) { authErro('As duas senhas não são iguais.'); return; }
       btn.disabled = true;
       try {
@@ -4400,7 +4400,7 @@
       const s = sessaoAtual();
       const atual = document.getElementById('contaAtual').value, nova = document.getElementById('contaNova').value, conf = document.getElementById('contaConf').value;
       const erro = m => document.getElementById('contaErro').textContent = m;
-      if (!authSenhaValida(nova)) return erro('A nova senha precisa ter pelo menos 8 caracteres.');
+      if (!authSenhaValida(nova)) return erro('A nova senha tem exatamente 8 caracteres.');
       if (nova !== conf) return erro('As duas senhas novas não são iguais.');
       try {
         const d = await authCarregar();
@@ -4422,7 +4422,8 @@
       fecharConta();
       fecharConfig();
       document.getElementById('usrSenhaInfo').innerHTML = '';
-      document.getElementById('usrProv').value = localStorage.getItem(USR_GENERICA_KEY) || USR_GENERICA_PADRAO;
+      const gSalva = localStorage.getItem(USR_GENERICA_KEY);
+      document.getElementById('usrProv').value = gSalva && authSenhaValida(gSalva) ? gSalva : USR_GENERICA_PADRAO;
       document.getElementById('usuariosModal').classList.add('show');
       document.getElementById('usrLista').innerHTML = '<div class="g2-vazio">Carregando…</div>';
       try { await authCarregar(); } catch (e) { toast(e.message, 'error'); }
@@ -4450,11 +4451,11 @@
     // Senha genérica dos cadastros novos e das senhas redefinidas. O administrador
     // escolhe e o app lembra neste aparelho. No 1º login a pessoa cria a própria.
     const USR_GENERICA_KEY = 'valgroup_mg10_senha_generica';
-    const USR_GENERICA_PADRAO = 'Valgroup10';
+    const USR_GENERICA_PADRAO = 'Valgroup';
     function usrSenhaGenerica() {
       const el = document.getElementById('usrProv');
-      const v = (el?.value || '').trim() || localStorage.getItem(USR_GENERICA_KEY) || USR_GENERICA_PADRAO;
-      if (!authSenhaValida(v)) { toast('A senha genérica precisa ter pelo menos 8 caracteres.', 'error'); el?.focus(); return null; }
+      const v = (el?.value || '').trim() || localStorage.getItem(USR_GENERICA_KEY) || USR_GENERICA_PADRAO;   // 8 caracteres
+      if (!authSenhaValida(v)) { toast('A senha genérica tem exatamente 8 caracteres.', 'error'); el?.focus(); return null; }
       localStorage.setItem(USR_GENERICA_KEY, v);
       return v;
     }
