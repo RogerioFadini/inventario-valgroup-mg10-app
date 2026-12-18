@@ -8,7 +8,7 @@
   <!-- Incremente esse número a cada deploy relevante — usado pra detectar
        automaticamente quando uma versão mais nova foi publicada (ver
        verificarAtualizacaoDisponivel em DOMContentLoaded). -->
-  <meta name="app-version" content="22">
+  <meta name="app-version" content="23">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0e1d3b">
   <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
@@ -462,7 +462,7 @@
     .g2-desc { flex: 1; min-width: 0; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .g2-qtd { font-size: 11px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
     .g2-baia.cheia .g2-qtd { color: var(--danger); }
-    .g2-mini { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; margin-top: 6px; }
+    .g2-mini { display: grid; grid-template-columns: repeat(6, 1fr) 4px repeat(6, 1fr); gap: 2px; margin-top: 6px; }
     .g2-mini i { display: block; height: 7px; border-radius: 2px; background: rgba(255, 255, 255, .06); }
     .g2-baia.vazia .g2-desc { color: var(--faint); font-style: italic; }
     .g2-baia.destaque { border-color: var(--azul); box-shadow: 0 0 0 2px rgba(7, 143, 235, .35); }
@@ -513,12 +513,18 @@
     .g2-btn2.aviso { border-color: rgba(245, 158, 11, .5); color: #f5b544; }
     .g2-vazio { color: var(--faint); font-size: 12.5px; padding: 10px 0; }
 
-    /* grade da baia por dentro: 2 níveis × 12 pilhas */
-    .g2-grade { display: grid; grid-template-columns: 38px repeat(12, 1fr); gap: 3px; align-items: center; }
+    /* grade da baia por dentro: 2 lados × 6 posições × 2 de altura */
+    .g2-grade { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 640px) { .g2-grade { grid-template-columns: 1fr 1fr; } }
+    .g2-grade-lado { display: grid; grid-template-columns: 38px repeat(6, 1fr); gap: 4px; align-items: center; }
+    .g2-grade-lado .lado-tit {
+      grid-column: 1 / -1; color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .06em; padding-left: 42px; margin-bottom: 1px;
+    }
     .g2-grade .rot { color: var(--muted); font-size: 10px; font-weight: 600; text-align: right; padding-right: 5px; text-transform: uppercase; }
     .g2-grade .colnum { text-align: center; color: var(--faint); font-size: 9.5px; font-variant-numeric: tabular-nums; }
     .g2-cel {
-      aspect-ratio: 1 / 1.2; border-radius: 5px; border: 1px solid var(--border); background: var(--input-bg);
+      aspect-ratio: 1 / 0.8; max-height: 46px; border-radius: 6px; border: 1px solid var(--border); background: var(--input-bg);
       position: relative; padding: 0; cursor: default; min-width: 0;
     }
     .g2-cel.ocupada { background: color-mix(in srgb, var(--input-bg) 30%, var(--cor)); border-color: color-mix(in srgb, var(--cor) 70%, #000); }
@@ -1842,7 +1848,7 @@
         <label>Trocar baia</label>
         <select id="g2PosBaiaSel" onchange="g2PosEscolherBaia(this.value)"></select>
       </div>
-      <div style="color:var(--faint);font-size:11.5px;margin:12px 0 6px;">Toque numa posição livre para escolher outra pilha/nível.</div>
+      <div style="color:var(--faint);font-size:11.5px;margin:12px 0 6px;">Toque numa posição livre para escolher outra posição.</div>
       <div class="g2-grade" id="g2PosGrade"></div>
 
       <div style="display:flex;gap:10px;margin-top:18px;">
@@ -5516,7 +5522,8 @@
     // GALPÃO G2 — mapa de baias
     // ═════════════════════════════════════════════════════════════════════════════
     // 24 baias, 12 de cada lado do corredor (esquerda 13→24, direita 12→1, de cima
-    // para baixo). Cada baia tem 12 pilhas × 2 níveis = 24 bags.
+    // para baixo). Cada baia tem 2 lados × 6 posições × 2 de altura = 24 bags.
+    // No arquivo, "pilha" vai de 1 a 12: 1-6 = Lado A, 7-12 = Lado B.
     //
     // O mapa é o arquivo galpoes/G2.json do repositório de dados (o mesmo dos
     // lançamentos). Formato:
@@ -5552,6 +5559,8 @@
               '#f472b6', '#84cc16', '#fb923c', '#2dd4bf', '#eab308', '#818cf8'],
     };
     G2.capacidade = G2.pilhas * G2.niveis;
+    G2.porLado = 6;                      // posições em cada lado da baia
+    G2.lados = ['A', 'B'];
     // Motivos para deixar uma baia indisponível (não recebe bag sugerido nem escolhido).
     const G2_MOTIVOS = {
       'materia-prima': { rotulo: 'Matéria-prima', curto: 'Matéria-prima' },
@@ -5590,7 +5599,9 @@
       const d = new Date(iso);
       return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     }
-    function g2PosTexto(pilha, nivel) { return `Pilha ${pilha} · ${nivel === 2 ? 'em cima' : 'embaixo'}`; }
+    function g2Lado(pilha) { return G2.lados[Math.floor((pilha - 1) / G2.porLado)] || '?'; }
+    function g2PosNoLado(pilha) { return ((pilha - 1) % G2.porLado) + 1; }
+    function g2PosTexto(pilha, nivel) { return `Lado ${g2Lado(pilha)} · Posição ${g2PosNoLado(pilha)} · ${nivel === 2 ? 'em cima' : 'embaixo'}`; }
     function g2UcCurta(uc) { const u = String(uc || ''); return u.length > 8 ? '…' + u.slice(-8) : u; }
     function g2Esperar(ms) { return new Promise(r => setTimeout(r, ms)); }
 
@@ -5599,8 +5610,8 @@
       for (let n = 1; n <= G2.totalBaias; n++) baias[n] = { bags: [] };
       return {
         galpao: 'G2',
-        descricao: 'Galpão 2 — 24 baias (12 de cada lado do corredor), 12 pilhas × 2 níveis por baia',
-        layout: { pilhasPorBaia: G2.pilhas, niveis: G2.niveis, ladoEsquerdo: G2.ladoEsquerdo, ladoDireito: G2.ladoDireito },
+        descricao: 'Galpão 2 — 24 baias (12 de cada lado do corredor); cada baia com 2 lados × 6 posições × 2 de altura. pilha 1-6 = Lado A, 7-12 = Lado B',
+        layout: { lados: 2, posicoesPorLado: G2.porLado, pilhasPorBaia: G2.pilhas, niveis: G2.niveis, ladoEsquerdo: G2.ladoEsquerdo, ladoDireito: G2.ladoDireito },
         atualizadoEm: null,
         atualizadoPor: null,
         baias,
@@ -5993,6 +6004,7 @@
         let mini = '';
         for (let nivel = G2.niveis; nivel >= 1; nivel--) {
           for (let pilha = 1; pilha <= G2.pilhas; pilha++) {
+            if (pilha === G2.porLado + 1) mini += '<span></span>';
             const b = slots[g2Indice(pilha, nivel)];
             mini += b ? `<i style="background:${g2Cor(cores, b.item)}"></i>` : '<i></i>';
           }
@@ -6048,29 +6060,35 @@
     function g2GradeHtml(baia, cores, modo, opcoes = {}) {
       const ignorar = opcoes.ignorarUc || null;
       const slots = g2Slots(baia, ignorar);
-      let html = '<div></div>';
-      for (let pilha = 1; pilha <= G2.pilhas; pilha++) html += `<div class="colnum">${pilha}</div>`;
-      for (let nivel = G2.niveis; nivel >= 1; nivel--) {
-        html += `<div class="rot">${nivel === 2 ? 'Cima' : 'Baixo'}</div>`;
-        for (let pilha = 1; pilha <= G2.pilhas; pilha++) {
-          const b = slots[g2Indice(pilha, nivel)];
-          const cls = ['g2-cel'];
-          let attrs = '';
-          if (b) {
-            cls.push('ocupada');
-            attrs = `style="--cor:${g2Cor(cores, b.item)}" title="${g2Esc(`${b.desc || b.item} · UC ${b.uc} · lote ${b.lote || '—'}`)}"`;
-            if (modo === 'ver') { cls.push('clicavel'); attrs += ` onclick="g2BaiaSelecionar('${g2Esc(b.uc)}')"`; if (opcoes.selUc === b.uc) cls.push('sel'); }
-          } else {
-            cls.push('livre');
-            const valida = g2PosicaoValida(baia, pilha, nivel, ignorar);
-            if (modo === 'escolher' && valida) { cls.push('clicavel'); attrs = `onclick="g2PosEscolherPos(${pilha},${nivel})" title="${g2PosTexto(pilha, nivel)}"`; }
-            else if (modo === 'escolher') cls.push('bloqueada');
-            if (opcoes.alvo && opcoes.alvo.pilha === pilha && opcoes.alvo.nivel === nivel) cls.push('alvo');
-          }
-          if (opcoes.proprioUc && opcoes.origem && opcoes.origem.pilha === pilha && opcoes.origem.nivel === nivel) cls.push('proprio');
-          html += `<button type="button" class="${cls.join(' ')}" ${attrs}></button>`;
+      const celula = (pilha, nivel) => {
+        const b = slots[g2Indice(pilha, nivel)];
+        const cls = ['g2-cel'];
+        let attrs = '';
+        if (b) {
+          cls.push('ocupada');
+          attrs = `style="--cor:${g2Cor(cores, b.item)}" title="${g2Esc(`${b.desc || b.item} · UC ${b.uc} · lote ${b.lote || '—'}`)}"`;
+          if (modo === 'ver') { cls.push('clicavel'); attrs += ` onclick="g2BaiaSelecionar('${g2Esc(b.uc)}')"`; if (opcoes.selUc === b.uc) cls.push('sel'); }
+        } else {
+          cls.push('livre');
+          const valida = g2PosicaoValida(baia, pilha, nivel, ignorar);
+          if (modo === 'escolher' && valida) { cls.push('clicavel'); attrs = `onclick="g2PosEscolherPos(${pilha},${nivel})" title="${g2PosTexto(pilha, nivel)}"`; }
+          else if (modo === 'escolher') cls.push('bloqueada');
+          if (opcoes.alvo && opcoes.alvo.pilha === pilha && opcoes.alvo.nivel === nivel) cls.push('alvo');
         }
-      }
+        if (opcoes.proprioUc && opcoes.origem && opcoes.origem.pilha === pilha && opcoes.origem.nivel === nivel) cls.push('proprio');
+        return `<button type="button" class="${cls.join(' ')}" ${attrs}></button>`;
+      };
+      let html = '';
+      G2.lados.forEach((lado, li) => {
+        const primeira = li * G2.porLado + 1;
+        let bloco = `<div class="lado-tit">Lado ${lado}</div><div></div>`;
+        for (let i = 1; i <= G2.porLado; i++) bloco += `<div class="colnum">${i}</div>`;
+        for (let nivel = G2.niveis; nivel >= 1; nivel--) {
+          bloco += `<div class="rot">${nivel === 2 ? 'Cima' : 'Baixo'}</div>`;
+          for (let pilha = primeira; pilha < primeira + G2.porLado; pilha++) bloco += celula(pilha, nivel);
+        }
+        html += `<div class="g2-grade-lado">${bloco}</div>`;
+      });
       return html;
     }
 
