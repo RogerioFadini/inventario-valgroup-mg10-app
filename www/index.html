@@ -3,20 +3,29 @@
 
 <head>
   <meta charset="UTF-8">
+  <!-- Segurança: o app só carrega código de si mesmo e da cdnjs, e só conversa
+       com o GitHub (dados), o Google Vision (OCR no navegador) e o próprio site
+       (atualização). Bloqueia envio de dados para qualquer outro servidor. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' https://api.github.com https://vision.googleapis.com https://rogeriofadini.github.io; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Valgroup MG10</title>
+  <title>Gestão de estoques MG10</title>
   <!-- Incremente esse número a cada deploy relevante — usado pra detectar
        automaticamente quando uma versão mais nova foi publicada (ver
        verificarAtualizacaoDisponivel em DOMContentLoaded). -->
-  <meta name="app-version" content="29">
+  <meta name="app-version" content="31">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0e1d3b">
   <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Inventário MG10">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <meta name="apple-mobile-web-app-title" content="Estoques MG10">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"
+          integrity="sha512-dlPw+ytv/6JyepmelABrgeYgHI0O+frEwgfnPdXDTOIZz+eDgfW07QXG02/O8COfivBdGNINy+Vex+lYmJ5rxw=="
+          crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"
+          integrity="sha512-XMVd28F1oH/O71fzwBnV7HucLxVwtxf26XV8P4wPk26EDxuGZ91N8bsOttmnomcCD3CS5ZMRL50H0GgOHvegtg=="
+          crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
@@ -169,6 +178,13 @@
       .hdir .logo-vg { height: 18px; }
       .hbtns { gap: 2px; }
       .hbtn { width: 34px; height: 34px; }
+      .logo { min-width: 0; }
+      .logo-text { min-width: 0; }
+      .logo-text b { font-size: 15px; }
+    }
+    @media (max-width: 400px) {
+      .logo-text b { white-space: normal; font-size: 14px; line-height: 1.1; }
+      .logo-text span { font-size: 11px; }
     }
 
     main {
@@ -1499,7 +1515,7 @@
     <div class="hi">
       <div class="logo">
         <img src="img/logo.png" class="logo-img" alt="">
-        <div class="logo-text"><b>Inventário</b><span>MG10</span></div>
+        <div class="logo-text"><b>Gestão de estoques</b><span>MG10</span></div>
       </div>
       <div class="hdir">
         <img src="img/logo_valgroup.png" class="logo-vg" alt="Valgroup">
@@ -1578,7 +1594,7 @@
     <div class="login-box">
       <div class="login-marca">
         <img src="img/logo_valgroup.png" alt="Valgroup">
-        <div><b>Inventário</b><span>MG10</span></div>
+        <div><b>Gestão de estoques</b><span>MG10</span></div>
       </div>
       <div class="login-titulo" id="loginTitulo">Entrar</div>
       <div class="login-sub" id="loginSub"></div>
@@ -4201,7 +4217,7 @@
         for (let t = 1; t <= 5; t++) {
           const atual = await authBuscar(token);
           const dados = atual.dados ? JSON.parse(JSON.stringify(atual.dados)) : {
-            descricao: 'Usuários do app Inventário MG10. Senhas guardadas só como hash PBKDF2-SHA256 com sal (não é possível recuperar a senha a partir daqui).',
+            descricao: 'Usuários do app Gestão de estoques MG10. Senhas guardadas só como hash PBKDF2-SHA256 com sal (não é possível recuperar a senha a partir daqui).',
             usuarios: []
           };
           const res = await operacao(dados);
@@ -5331,8 +5347,9 @@
 
     // ─── Lista de itens vinda do repositório (itens.json) ─────────────────────────
     const ITENS_CACHE_KEY = 'valgroup_mg10_itens_cache';
-    const SENHA_ITENS_PADRAO = 'Producao777*'; // usada só na 1ª vez, antes do itens.json existir
-    let senhaItensAtual = SENHA_ITENS_PADRAO;
+    // A edição da lista de itens agora é só do administrador logado. O campo
+    // "_senha" do itens.json é preservado como está, mas não é mais usado.
+    let senhaItensAtual = '';
 
     async function carregarItensRemoto() {
       // Primeiro aplica o que estiver em cache local (rápido, funciona offline)
@@ -7248,7 +7265,7 @@
         const capacidade = (G2.totalBaias - indisp) * G2.capacidade;
 
         const wb = new ExcelJS.Workbook();
-        wb.creator = 'Inventário Valgroup MG10';
+        wb.creator = 'Gestão de estoques MG10';
         wb.created = agora;
 
         // ── Resumo ────────────────────────────────────────────────────────────
@@ -7671,12 +7688,12 @@
         const statusTxt = item.enviando
           ? '<span style="color:var(--accent2);">Enviando...</span>'
           : item.ultimoErro
-            ? `<span style="color:var(--danger);">Erro: ${item.ultimoErro}</span>`
+            ? `<span style="color:var(--danger);">Erro: ${g2Esc(item.ultimoErro)}</span>`
             : '<span class="muted">Aguardando envio...</span>';
         div.innerHTML = `
           <div class="lc-info">
-            <b>${d.nome || '—'}</b> <span class="muted">(${d.matricula || '—'})</span><br>
-            <span class="muted">${dataBR(d.data_inventario) || '—'} · ${nomeSetor(d.setor)} · ${d.item || ''} · Peso: ${d.peso || '—'}</span><br>
+            <b>${g2Esc(d.nome || '—')}</b> <span class="muted">(${g2Esc(d.matricula || '—')})</span><br>
+            <span class="muted">${g2Esc(dataBR(d.data_inventario) || '—')} · ${g2Esc(nomeSetor(d.setor))} · ${g2Esc(d.item || '')} · Peso: ${g2Esc(d.peso || '—')}</span><br>
             ${statusTxt}
           </div>`;
         cont.appendChild(div);
@@ -7976,11 +7993,11 @@
         div.className = 'lc-card';
         div.innerHTML = `
           <div class="lc-info">
-            <b>${d.nome || '—'}</b> <span class="muted">(${d.matricula || '—'})</span><br>
-            <span class="muted">${dataBR(d.data_inventario) || '—'} · ${nomeSetor(d.setor)} · ${d.item || ''}</span><br>
-            <span class="muted">Peso: ${d.peso || '—'} · Lote: ${d.lote || '—'} · Local: ${d.local || '—'}</span>
-            ${d.causa_desvio ? `<br><span class="muted">Desvio: ${d.causa_desvio}</span>` : ''}
-            ${d.observacoes ? `<br><span class="muted">Obs: ${d.observacoes}</span>` : ''}
+            <b>${g2Esc(d.nome || '—')}</b> <span class="muted">(${g2Esc(d.matricula || '—')})</span><br>
+            <span class="muted">${g2Esc(dataBR(d.data_inventario) || '—')} · ${g2Esc(nomeSetor(d.setor))} · ${g2Esc(d.item || '')}</span><br>
+            <span class="muted">Peso: ${g2Esc(d.peso || '—')} · Lote: ${g2Esc(d.lote || '—')} · Local: ${g2Esc(d.local || '—')}</span>
+            ${d.causa_desvio ? `<br><span class="muted">Desvio: ${g2Esc(d.causa_desvio)}</span>` : ''}
+            ${d.observacoes ? `<br><span class="muted">Obs: ${g2Esc(d.observacoes)}</span>` : ''}
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
             <button type="button" class="lc-edit-btn" onclick="abrirEdicao(${idx})" title="Editar">
@@ -8316,9 +8333,9 @@
         div.className = 'lc-card';
         div.innerHTML = `
           <div class="lc-info">
-            <b>${reg.nomeArquivo}</b><br>
-            <span class="muted">${dataFmt} · ${reg.total} lançamento(s)</span><br>
-            <span class="muted" style="font-size:10.5px;">${reg.caminhoExibicao}</span>
+            <b>${g2Esc(reg.nomeArquivo)}</b><br>
+            <span class="muted">${g2Esc(dataFmt)} · ${g2Esc(reg.total)} lançamento(s)</span><br>
+            <span class="muted" style="font-size:10.5px;">${g2Esc(reg.caminhoExibicao)}</span>
           </div>
           <div style="display:flex;gap:6px;flex-shrink:0;">
             <button type="button" class="lc-edit-btn" onclick="compartilharArquivoExportado(${idx})" title="Compartilhar">

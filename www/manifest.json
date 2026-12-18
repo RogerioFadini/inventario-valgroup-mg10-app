@@ -1,6 +1,6 @@
 {
-  "name": "Inventário Valgroup MG10",
-  "short_name": "Inventário MG10",
+  "name": "Gestão de estoques MG10",
+  "short_name": "Estoques MG10",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
