@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <!-- Segurança: o app só carrega código de si mesmo e da cdnjs, e só conversa
-       com o intermediário (dados) e o próprio site
+       com o GitHub (dados), o Google Vision (OCR no navegador) e o próprio site
        (atualização). Bloqueia envio de dados para qualquer outro servidor. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' https://gestao-estoques-mg10.gestao-estoques-mg10-worker.workers.dev https://rogeriofadini.github.io; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -13,9 +13,13 @@
   <!-- Incremente esse número a cada deploy relevante — usado pra detectar
        automaticamente quando uma versão mais nova foi publicada (ver
        verificarAtualizacaoDisponivel em DOMContentLoaded). -->
-  <meta name="app-version" content="34">
+  <meta name="app-version" content="35">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0e1d3b">
+  <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Estoques MG10">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"
           integrity="sha512-dlPw+ytv/6JyepmelABrgeYgHI0O+frEwgfnPdXDTOIZz+eDgfW07QXG02/O8COfivBdGNINy+Vex+lYmJ5rxw=="
           crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -4049,7 +4053,7 @@
     }
 
     // ─── Acesso aos dados (via intermediário) ─────────────────────────────────────
-    // O token do GitHub NÃO fica no app nem no aparelho:
+    // O token do GitHub e a chave do Google Vision NÃO ficam no app nem no aparelho:
     // ficam num intermediário (Cloudflare Worker, pasta worker/). O app entra com
     // matrícula + senha e recebe uma sessão assinada; é ela que autoriza cada
     // leitura/gravação, conforme o perfil (administrador ou operador).
@@ -5090,9 +5094,11 @@
     async function rodarOCR(foto, base64) {
       const OCR = window?.Capacitor?.Plugins?.CapacitorOcr;
       if (!OCR) {
-        // O app é só Android (leitor nativo MLKit). Fora dele não há OCR: o
-        // usuário digita os dados manualmente.
-        throw new Error('OCR disponível apenas no app Android');
+        // Só Cloud Vision no navegador — sem leitor local de reserva. Se não
+        // tiver chave configurada ou a API falhar, o OCR simplesmente não
+        // preenche nada (o usuário digita manualmente).
+        _ultimaFonteOCR = 'Cloud Vision';
+        return rodarOCRCloudVision(base64);
       }
 
       _ultimaFonteOCR = 'MLKit (nativo)';
@@ -5123,6 +5129,41 @@
       }
 
       throw new Error('CapacitorOcr: nenhum parâmetro funcionou');
+    }
+
+    // ─── OCR via Google Cloud Vision API (mesma tecnologia do Lens/MLKit) ─────────
+    // DOCUMENT_TEXT_DETECTION lida com texto em qualquer orientação
+    // nativamente (não precisa de rotação manual). É o único caminho de OCR
+    // no navegador — exige internet e uma chave de API configurada em
+    // "Configurar acesso" (ver rodarOCR); sem chave, o OCR simplesmente não
+    // preenche nada e o usuário digita manualmente.
+    async function rodarOCRCloudVision(base64) {
+      const tok = await getGithubToken();
+      if (!tok) throw new Error('Cloud Vision: faça login');
+      const resp = await fetch(`${API_URL}/vision`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+        body: JSON.stringify({
+          requests: [{
+            image: { content: base64 },
+            features: [{ type: 'DOCUMENT_TEXT_DETECTION' }],
+            imageContext: { languageHints: ['pt'] }
+          }]
+        })
+      });
+
+      if (!resp.ok) {
+        let detalhe = '';
+        try { detalhe = (await resp.json())?.error?.message ?? ''; } catch (e) { /* corpo não era JSON */ }
+        throw new Error(`Cloud Vision: HTTP ${resp.status}${detalhe ? ' — ' + detalhe : ''}`);
+      }
+      const data = await resp.json();
+      const resultado = data?.responses?.[0];
+      if (resultado?.error) throw new Error(`Cloud Vision: ${resultado.error.message}`);
+
+      const texto = resultado?.fullTextAnnotation?.text ?? '';
+      if (!texto.trim()) throw new Error('Cloud Vision: nenhum texto detectado');
+      return texto;
     }
 
     // ─── Barcode via BarcodeScanner ──────────────────────────────────────────────
